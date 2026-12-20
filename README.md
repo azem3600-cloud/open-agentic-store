@@ -1,73 +1,61 @@
-# Open Store Agent — وكيل متجر مفتوح
+# وكيل متجر مفتوح — Open Store Agent
 
-An agentic website for a multi-branch store. Five cooperating agents run
-entirely in the visitor's browser — no server, no API keys — and take a real
-order in Arabic or English, then route it to the nearest branch that stocks
-the full cart.
+A multi-branch store website that **is itself a network of five agents**.
+Orders in Arabic or English are matched against the real catalog only,
+routed to the nearest branch that stocks the **full cart**, and every
+routing decision is explained on a live animated map. Zero servers,
+zero API keys, zero dependencies — the whole network runs in the browser.
 
-Built for the **Open Agentic Web Challenge** (Devpost). Submission deadline:
-11 Jan 2027, 19:00 Asia/Riyadh. Prizes $5,000 / $3,000 / $2,000.
+**Live:** https://azem3600-cloud.github.io/open-agentic-store/
 
-## The agent network
+## The five agents
 
-Declared in [`agent-network.json`](agent-network.json), executed by
-[`agent-runtime.js`](agent-runtime.js), presented in [`index.html`](index.html).
-The UI highlights which agents handled each message.
-
-| Agent | Job |
+| Agent | Role |
 |---|---|
-| `reception` | Greets in Arabic/English, detects language, routes each message |
-| `catalog` | Matches items against the real catalog only — refuses unknown items instead of inventing items or prices |
-| `cart` | Builds the cart, merges repeats, confirms line totals |
-| `branch-router` | Picks the nearest branch stocking the **full** cart; explains reroutes; flags items no single branch covers |
-| `delivery` | Quotes fee + ETA, confirms with an order number, hands off to a human with the cart summary on request |
+| 👋 reception | Greets, detects Arabic/English, routes each message |
+| 📚 catalog | Matches items against the real catalog; **refuses unknown items instead of inventing items or prices** |
+| 🛒 cart | Builds/merges the cart, live totals with delivery fee |
+| 🧭 branch-router | Nearest branch with full coverage; **explains reroutes**, blocks uncovered carts instead of silently splitting |
+| 🛵 delivery | Fee + ETA quote, order confirmation with number, human handoff with cart summary |
+
+The network is declared in [`agent-network.json`](agent-network.json) and
+executed by [`agent-runtime.js`](agent-runtime.js). The UI lights up each
+agent as it works — the network is visible, not a black box.
+
+## What makes it different
+
+- **Explainable routing:** "Routed to Dammam instead of nearer Al Thuqbah,
+  which lacks eggs (out of stock). ETA 46 min, fee 18 SAR."
+- **Honest stock:** when no single branch covers the cart, confirmation is
+  blocked with a clear reason — never a hallucinated availability.
+- **Arabic-native parsing:** Arabic-Indic digits (٢ حليب), Arabic number
+  words (ثلاثة تمر), district in the same message, plus English.
+- **Live operations view:** animated branch map with courier motion, branch
+  verdict cards, stock bars, decision panel, session metrics.
+- **Real catalog UI:** 12 products with per-branch stock, click-to-add,
+  quantity steppers, live totals.
 
 ## Try it
 
-Open `index.html` from any static host (or `python3 -m http.server` here):
+- `٢ حليب وبيض وخبز، حي الثقبة` — eggs out of stock nearby → explained reroute
+- `عسل وحليب، حي الثقبة` — honey only in Jubail → long reroute, explained
+- `عسل وبيض، حي الثقبة` — no single branch covers both → blocked, honestly
+- `two coffee and dates, Jubail` — English, word quantities
+- `أبغى سوشي` — refused, not invented
+- `أكد` — confirm with order number · `أبغى موظف` — human handoff
 
-- `٢ حليب وبيض وخبز، حي الثقبة` — Arabic order, Arabic-Indic digits, district in one message
-- `two coffee and dates, Jubail` — English order, word quantities
-- `عسل وحليب، حي الثقبة` — honey is stocked only in Jubail, so the router reroutes and says why
-- `عسل وبيض، حي الثقبة` — no single branch covers both: warned, confirmation blocked
-- `أبغى موظف` — human handoff with cart summary
-- then `أكد` / `confirm` to place the order
+## Run / test
 
-## Tests
-
-`node test.js` — 16 checks over parsing (Arabic/English, digits and number
-words), totals, routing, reroute, missing-stock blocking, handoff. All passing
-as of 2026-12-19.
+```bash
+python3 -m http.server 8000   # then open http://localhost:8000
+node test.js                  # 24 checks: parsing, routing, reroute,
+                              # blocking, refusal, handoff, totals
+```
 
 ## Honest scope
 
-Catalog (10 items) and branches (3) are demo data to prove the agent flow.
-The same agent network maps onto a real multi-branch store backend
-(catalog/stock APIs, WhatsApp ordering) — that production system is what
-inspired this entry. No customer or revenue claims are made.
-
-## Still needed before submission
-
-1. Publish the folder on a public static URL (GitHub Pages) and verify
-   `agent-network.json` is reachable there.
-2. Record the <2-minute YouTube demo with voiceover (script below).
-3. Screenshots for Devpost.
-4. Team: add the second team member as the prize recipient representative
-   (with his consent) and prepare W-8BEN.
-
-## 2-minute demo script (voiceover)
-
-1. (0:00) "This is Open Store Agent — a store website that is itself a
-   network of five agents, declared in one JSON file and running entirely
-   in your browser."
-2. (0:20) Type the Arabic order. "I order in Arabic, with Arabic numerals
-   and my district in one message. Watch the agents light up: reception,
-   catalog, cart, branch-router, delivery."
-3. (0:50) "The catalog agent only answers from the real catalog — ask for
-   sushi and it refuses rather than inventing a price."
-4. (1:10) Honey reroute. "Honey is stocked only in Jubail. My district
-   branch can't cover the cart, so the router reroutes — and explains why."
-5. (1:35) Confirm. "One word confirms: order number, branch, fee, total,
-   ETA. And any time, 'I want a human' hands off with the cart summary."
-6. (1:55) "Five agents, two languages, zero servers. That's an open
-   agentic store."
+Catalog (12 items) and branches (3) are demo data proving the agent flow;
+no customer or revenue claims. Next step: connect the same declared agent
+network to a real store backend (catalog/stock APIs, WhatsApp ordering,
+courier dispatch) — the runtime API (`handle(session, text)`) is already
+UI-agnostic and runs in Node unchanged.

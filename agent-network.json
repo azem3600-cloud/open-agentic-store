@@ -1,7 +1,7 @@
 {
   "name": "open-store-agent",
-  "version": "0.2.0",
-  "description": "Open agentic website for a multi-branch store. Five cooperating agents run entirely in the browser: reception, catalog, cart, nearest-branch routing and delivery. Orders in Arabic or English; the catalog agent answers only from the real catalog and never invents items or prices; the branch-router picks the nearest branch that stocks the full cart and explains any reroute.",
+  "version": "1.0.0",
+  "description": "Open agentic website for a multi-branch store. Five cooperating agents run entirely in the browser with a live branch map, animated routing, explainable reroutes, stock-aware blocking, and a real catalog. Arabic/English orders; unknown items refused, never invented.",
   "languages": [
     "ar",
     "en"

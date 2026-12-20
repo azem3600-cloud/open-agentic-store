@@ -4,58 +4,57 @@ function check(name, cond, extra) {
   if (cond) { pass++; console.log("PASS", name); }
   else { fail++; console.log("FAIL", name, extra || ""); }
 }
-
-// 1. Arabic order with Arabic-Indic digit + district in one message
+// Arabic-Indic digits + district, eggs out of stock at nearest → reroute Dammam
 let s = A.createSession();
 let r = A.handle(s, "٢ حليب وبيض وخبز، حي الثقبة");
-check("ar order parsed 3 items", s.cart.length === 3, JSON.stringify(s.cart.map(c=>c.item.id)));
-check("milk qty 2", s.cart.find(c=>c.item.id==="milk-1l").qty === 2);
-check("routed khobar-north", r.reply.includes("الخبر الشمالي"), r.reply);
-check("total 15+18.95+2+12=47.95", r.reply.includes("47.95"), r.reply);
-
-// 2. Confirm places order and clears cart
+check("ar order 3 items", s.cart.length === 3, JSON.stringify(s.cart));
+check("milk qty 2", s.cart.find(c => c.id === "milk").qty === 2);
+check("district detected", s.district === "الثقبة");
+check("rerouted to Dammam", r.route && r.route.rerouted && r.route.best.branch.id === "dammam");
+check("reroute explained (eggs)", r.replies.join(" ").includes("بيض"));
+check("agents lit", ["reception","catalog","cart","branch-router"].every(a => r.agents.includes(a)));
+check("total 37.00", A.cartTotals(s.cart).subtotal === 37);
+// Confirm
 r = A.handle(s, "أكد");
-check("order confirmed", !!r.order && r.order.branch === "khobar-north", r.reply);
-check("cart cleared", s.cart.length === 0);
-
-// 3. English order, word quantity
-s = A.createSession();
-r = A.handle(s, "two coffee and dates, Jubail");
-check("en parsed", s.cart.length === 2 && s.cart[0].qty === 2, r.reply);
-check("jubail branch", r.reply.includes("Jubail"), r.reply);
-
-// 4. No invented items
-s = A.createSession();
-r = A.handle(s, "أبغى سوشي وبيتزا");
-check("unknown items refused", s.cart.length === 0 && r.reply.includes("ما أخترع"), r.reply);
-
-// 5. Reroute: honey only in Jubail, customer in Thuqb -> rerouted with note
-s = A.createSession();
-r = A.handle(s, "عسل وحليب، حي الثقبة");
-check("rerouted to jubail", r.reply.includes("الجبيل") && r.reply.includes("وجّهت"), r.reply);
-
-// 6. Missing everywhere single-branch: honey(jubail)+eggs(khobar/dammam) from Thuqb
-s = A.createSession();
-r = A.handle(s, "عسل وبيض، حي الثقبة");
-check("missing warned", r.reply.includes("غير متوفر"), r.reply);
+check("order confirmed with number", s.confirmed && /^OSA-\d+$/.test(s.orderNo), s.orderNo);
+check("delivery agent ran", r.agents.includes("delivery"));
+// English word quantities
+s = A.createSession(); r = A.handle(s, "two coffee and dates, Jubail");
+check("en coffee qty 2", s.cart.find(c => c.id === "coffee").qty === 2);
+check("en routed Jubail full", r.route.best.branch.id === "jubail" && !r.route.blocked);
+// Honey only in Jubail → reroute from Thuqbah
+s = A.createSession(); r = A.handle(s, "عسل وحليب، حي الثقبة");
+check("honey reroutes to Jubail", r.route.rerouted && r.route.best.branch.id === "jubail");
+// Honey + eggs: no single branch → blocked, confirm refused
+s = A.createSession(); r = A.handle(s, "عسل وبيض، حي الثقبة");
+check("uncovered cart blocked", r.route.blocked === true);
 r = A.handle(s, "أكد");
-check("confirm blocked when missing", !r.order && r.reply.includes("ما أقدر أكد"), r.reply);
+check("blocked confirm refused", !s.confirmed);
+// Unknown item refused, never invented
+s = A.createSession(); r = A.handle(s, "أبغى سوشي");
+check("sushi refused", r.refused === true && s.cart.length === 0);
+// Human handoff with summary
+s = A.createSession(); A.handle(s, "حليب، الثقبة"); r = A.handle(s, "أبغى موظف");
+check("human handoff", r.handoff === true && r.replies.join(" ").includes("موظف"));
+// Merge repeated items
+s = A.createSession(); A.handle(s, "حليب، الثقبة"); A.handle(s, "٢ حليب، الثقبة");
+check("merge repeats qty 3", s.cart.length === 1 && s.cart[0].qty === 3);
+// Nearest full coverage, no reroute
+s = A.createSession(); r = A.handle(s, "خبز وماء، حي الثقبة");
+check("nearest full no reroute", !r.route.rerouted && r.route.best.branch.id === "thuqbab");
+check("fee 10 eta set", r.route.best.fee === 10 && r.route.best.etaMin > 0);
+// Arabic number words
+s = A.createSession(); A.handle(s, "ثلاثة تمر، الدمام");
+check("arabic word qty 3", s.cart.find(c => c.id === "dates").qty === 3);
+// Coverage low-stock flag
+let cov = A.coverage(A.branchById("thuqbab"), [{id:"oliveoil",qty:4}]);
+check("low stock flagged", cov.full && cov.low.includes("oliveoil"));
+// Empty confirm safe
+s = A.createSession(); r = A.handle(s, "أكد");
+check("empty confirm safe", !s.confirmed && r.replies.length > 0);
+// Catalog/branches sanity
+check("12 products", A.CATALOG.length === 12);
+check("3 branches with stock", A.BRANCHES.every(b => Object.keys(b.stock).length === 12));
 
-// 7. Human handoff
-r = A.handle(s, "أبغى موظف");
-check("handoff", r.handoff === true, r.reply);
-
-// 8. Greeting lists catalog, no cart
-s = A.createSession();
-r = A.handle(s, "مرحبا");
-check("greeting catalog", r.reply.includes("حليب") && s.cart.length === 0, r.reply);
-
-// 9. Ask district when missing, then supply it
-s = A.createSession();
-r = A.handle(s, "٣ مياه");
-check("asks district", r.reply.includes("لأي حي"), r.reply);
-r = A.handle(s, "الفيصلية");
-check("dammam routed, total 42+15=57", r.reply.includes("57.00"), r.reply);
-
-console.log(`\n${pass} passed, ${fail} failed`);
+console.log("\n" + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);
