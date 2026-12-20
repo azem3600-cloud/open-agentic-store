@@ -1,22 +1,32 @@
 {
   "name": "open-store-agent",
-  "version": "1.0.0",
-  "description": "Open agentic website for a multi-branch store. Five cooperating agents run entirely in the browser with a live branch map, animated routing, explainable reroutes, stock-aware blocking, and a real catalog. Arabic/English orders; unknown items refused, never invented.",
+  "version": "2.0.0",
+  "nameAr": "وكيل متجر مفتوح",
+  "nameEn": "Open Store Agent",
+  "description": "Open agentic website for a multi-branch store. Five cooperating agents run entirely in the browser: Arabic/English orders matched against the real catalog only, routed to the nearest branch stocking the full cart with explained reroutes, honest blocking, cross-store negotiation with partner agent networks, and a consent window before any irreversible order on another store. Zero servers, zero API keys.",
   "languages": [
     "ar",
     "en"
   ],
   "runtime": {
     "type": "in-browser",
-    "entry": "agent-runtime.js",
+    "entry": "agent-runtime.js?v=2.0.0",
     "ui": "index.html",
     "server_required": false,
-    "api_keys_required": false
+    "api_keys_required": false,
+    "optional_byo_llm_key": "stored in localStorage only, never sent anywhere; core agents are deterministic and work without it"
+  },
+  "actions": "actions.json",
+  "interop": {
+    "partner_network": "partner-network.json",
+    "protocol": "cross-store-quote (inquiry, no consent) -> consent window -> cross-store-order (consent_required, irreversible)",
+    "import_any_store": "Paste any store agent-network.json URL in the UI; it is fetched, validated (branches+stock+prices required), and negotiated with. CORS-blocked or invalid files fail honestly with the reason shown.",
+    "reuse": "Copy agent-runtime.js + actions.json, declare your branches/prices/stock in agent-network.json like this file, and your store becomes negotiable by other agent networks."
   },
   "agents": [
     {
       "id": "reception",
-      "role": "Greets the customer in Arabic or English, detects language and routes each message to the right agents",
+      "role": "Greets in Arabic/English, detects language, routes each message",
       "capabilities": [
         "greeting",
         "language-detection",
@@ -25,7 +35,7 @@
     },
     {
       "id": "catalog",
-      "role": "Matches requested items against the real catalog only; refuses unknown items instead of inventing items or prices",
+      "role": "Matches items against the real catalog only; refuses unknown items instead of inventing items or prices",
       "capabilities": [
         "catalog-qa",
         "item-matching",
@@ -34,7 +44,7 @@
     },
     {
       "id": "cart",
-      "role": "Builds the cart, merges repeated items and confirms line totals",
+      "role": "Builds/merges the cart, live totals with delivery fee",
       "capabilities": [
         "cart-building",
         "totals"
@@ -42,16 +52,18 @@
     },
     {
       "id": "branch-router",
-      "role": "Routes the order to the nearest branch that stocks the full cart; explains reroutes and flags items no single branch covers",
+      "role": "Nearest branch with full coverage; explains reroutes; blocks uncovered carts; negotiates with partner agent networks and gates cross-store execution behind explicit consent",
       "capabilities": [
         "nearest-branch-routing",
         "stock-check",
-        "reroute-explanation"
+        "reroute-explanation",
+        "cross-store-negotiation",
+        "consent-gate"
       ]
     },
     {
       "id": "delivery",
-      "role": "Quotes delivery fee and ETA, confirms the order with an order number, and hands off to a human with the cart summary on request",
+      "role": "Fee + ETA quote, order confirmation, human handoff with cart summary",
       "capabilities": [
         "delivery-quote",
         "order-confirmation",
@@ -64,12 +76,225 @@
     "catalog-qa",
     "nearest-branch-routing",
     "human-handoff",
-    "arabic-english"
+    "arabic-english",
+    "cross-store-interop",
+    "consent-window",
+    "impact-simulation"
+  ],
+  "prices": {
+    "milk": 7.5,
+    "eggs": 18,
+    "bread": 4,
+    "coffee": 42,
+    "dates": 35,
+    "honey": 120,
+    "rice": 48,
+    "chicken": 22,
+    "water": 9,
+    "cheese": 26,
+    "oliveoil": 38,
+    "tea": 14
+  },
+  "branches": [
+    {
+      "id": "thuqbab",
+      "ar": "فرع الثقبة",
+      "en": "Al Thuqbah",
+      "city": "الخبر",
+      "x": 38,
+      "y": 62,
+      "color": "#159FC6",
+      "hours": "24 ساعة",
+      "drivers": 6,
+      "prepMin": 12,
+      "stock": {
+        "milk": 24,
+        "eggs": 0,
+        "bread": 40,
+        "coffee": 12,
+        "dates": 18,
+        "honey": 0,
+        "rice": 9,
+        "chicken": 14,
+        "water": 60,
+        "cheese": 7,
+        "oliveoil": 5,
+        "tea": 20
+      },
+      "dist": {
+        "الثقبة": 1.2,
+        "العقربية": 3.4,
+        "الخبر": 2.1,
+        "الدمام": 14,
+        "الجبيل": 82,
+        "khobar": 2.1,
+        "dammam": 14,
+        "jubail": 82
+      }
+    },
+    {
+      "id": "dammam",
+      "ar": "فرع الدمام",
+      "en": "Dammam",
+      "city": "الدمام",
+      "x": 30,
+      "y": 34,
+      "color": "#73AE46",
+      "hours": "6ص – 2ص",
+      "drivers": 9,
+      "prepMin": 15,
+      "stock": {
+        "milk": 30,
+        "eggs": 22,
+        "bread": 35,
+        "coffee": 8,
+        "dates": 25,
+        "honey": 0,
+        "rice": 16,
+        "chicken": 20,
+        "water": 80,
+        "cheese": 11,
+        "oliveoil": 9,
+        "tea": 14
+      },
+      "dist": {
+        "الثقبة": 14,
+        "العقربية": 11,
+        "الخبر": 12,
+        "الدمام": 2.4,
+        "الجبيل": 88,
+        "khobar": 12,
+        "dammam": 2.4,
+        "jubail": 88
+      }
+    },
+    {
+      "id": "jubail",
+      "ar": "فرع الجبيل",
+      "en": "Jubail",
+      "city": "الجبيل",
+      "x": 72,
+      "y": 16,
+      "color": "#F5A126",
+      "hours": "6ص – 12ص",
+      "drivers": 4,
+      "prepMin": 18,
+      "stock": {
+        "milk": 10,
+        "eggs": 0,
+        "bread": 15,
+        "coffee": 20,
+        "dates": 30,
+        "honey": 14,
+        "rice": 7,
+        "chicken": 0,
+        "water": 40,
+        "cheese": 0,
+        "oliveoil": 12,
+        "tea": 18
+      },
+      "dist": {
+        "الثقبة": 82,
+        "العقربية": 85,
+        "الخبر": 80,
+        "الدمام": 88,
+        "الجبيل": 1.8,
+        "khobar": 80,
+        "dammam": 88,
+        "jubail": 1.8
+      }
+    }
+  ],
+  "catalog": [
+    {
+      "id": "milk",
+      "ar": "حليب طازج 1 لتر",
+      "en": "Fresh Milk 1L",
+      "price": 7.5,
+      "unit": "لتر"
+    },
+    {
+      "id": "eggs",
+      "ar": "بيض بلدي 30 حبة",
+      "en": "Farm Eggs 30pc",
+      "price": 18,
+      "unit": "طبق"
+    },
+    {
+      "id": "bread",
+      "ar": "خبز بر بلدي",
+      "en": "Whole Wheat Bread",
+      "price": 4,
+      "unit": "كيس"
+    },
+    {
+      "id": "coffee",
+      "ar": "قهوة عربية 500غ",
+      "en": "Arabic Coffee 500g",
+      "price": 42,
+      "unit": "كيس"
+    },
+    {
+      "id": "dates",
+      "ar": "تمر سكري 1 كجم",
+      "en": "Sukkari Dates 1kg",
+      "price": 35,
+      "unit": "علبة"
+    },
+    {
+      "id": "honey",
+      "ar": "عسل سدر طبيعي 500غ",
+      "en": "Sidr Honey 500g",
+      "price": 120,
+      "unit": "برطمان"
+    },
+    {
+      "id": "rice",
+      "ar": "أرز بسمتي 5 كجم",
+      "en": "Basmati Rice 5kg",
+      "price": 48,
+      "unit": "كيس"
+    },
+    {
+      "id": "chicken",
+      "ar": "دجاج مبرد كامل",
+      "en": "Chilled Whole Chicken",
+      "price": 22,
+      "unit": "حبة"
+    },
+    {
+      "id": "water",
+      "ar": "مياه معدنية 24×330مل",
+      "en": "Mineral Water 24×330ml",
+      "price": 9,
+      "unit": "كرتون"
+    },
+    {
+      "id": "cheese",
+      "ar": "جبن قشقوان 400غ",
+      "en": "Kashkaval Cheese 400g",
+      "price": 26,
+      "unit": "قطعة"
+    },
+    {
+      "id": "oliveoil",
+      "ar": "زيت زيتون بكر 750مل",
+      "en": "Virgin Olive Oil 750ml",
+      "price": 38,
+      "unit": "قارورة"
+    },
+    {
+      "id": "tea",
+      "ar": "شاي أحمر 100 كيس",
+      "en": "Black Tea 100 bags",
+      "price": 14,
+      "unit": "علبة"
+    }
   ],
   "example_prompts": [
     "٢ حليب وبيض وخبز، حي الثقبة",
+    "عسل وبيض، حي الثقبة",
     "two coffee and dates, Jubail",
-    "عسل وحليب، حي الثقبة",
     "أبغى موظف"
   ]
 }

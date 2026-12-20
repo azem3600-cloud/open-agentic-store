@@ -1,0 +1,122 @@
+{
+  "name": "wadi-foods-partner",
+  "version": "2.0.0",
+  "nameAr": "متجر وادي الأغذية (شريك)",
+  "nameEn": "Wadi Foods (partner store)",
+  "description": "A second, independent store whose declared agent network interoperates with Open Store Agent. When the home store cannot cover a cart, its branch-router negotiates with this network (cross-store-quote) and may only place the order (cross-store-order) after explicit human consent. Prices and stock below are this partner's own declared data — the home store never invents them.",
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "agents": [
+    {
+      "id": "reception",
+      "role": "Greets and routes cross-store requests"
+    },
+    {
+      "id": "catalog",
+      "role": "Verifies items/prices against the partner catalog; declines unknowns"
+    },
+    {
+      "id": "cart",
+      "role": "Prices the visiting cart at partner prices"
+    },
+    {
+      "id": "branch-router",
+      "role": "Quotes the nearest partner branch with full coverage, or declines honestly"
+    },
+    {
+      "id": "delivery",
+      "role": "Quotes fee/ETA and confirms consented cross-store orders"
+    }
+  ],
+  "actions": "actions.json (cross-store-quote, cross-store-order with consent_required=true)",
+  "prices": {
+    "milk": 8,
+    "eggs": 19,
+    "bread": 4.5,
+    "coffee": 45,
+    "dates": 37,
+    "honey": 126,
+    "rice": 51,
+    "chicken": 24,
+    "water": 10,
+    "cheese": 28,
+    "oliveoil": 41,
+    "tea": 15
+  },
+  "branches": [
+    {
+      "id": "wadi-khobar",
+      "ar": "وادي الأغذية — الكورنيش",
+      "en": "Wadi Foods — Corniche",
+      "city": "الخبر",
+      "x": 52,
+      "y": 52,
+      "color": "#ff8fab",
+      "hours": "7ص – 1ص",
+      "drivers": 5,
+      "prepMin": 14,
+      "stock": {
+        "milk": 18,
+        "eggs": 18,
+        "bread": 22,
+        "coffee": 6,
+        "dates": 12,
+        "honey": 2,
+        "rice": 8,
+        "chicken": 10,
+        "water": 44,
+        "cheese": 4,
+        "oliveoil": 2,
+        "tea": 11
+      },
+      "dist": {
+        "الثقبة": 4.5,
+        "العقربية": 6,
+        "الخبر": 3,
+        "الدمام": 16,
+        "الجبيل": 84,
+        "khobar": 3,
+        "dammam": 16,
+        "jubail": 84
+      }
+    },
+    {
+      "id": "wadi-dammam",
+      "ar": "وادي الأغذية — الشاطئ",
+      "en": "Wadi Foods — Al Shati",
+      "city": "الدمام",
+      "x": 22,
+      "y": 22,
+      "color": "#c792ea",
+      "hours": "7ص – 12ص",
+      "drivers": 7,
+      "prepMin": 16,
+      "stock": {
+        "milk": 26,
+        "eggs": 25,
+        "bread": 30,
+        "coffee": 10,
+        "dates": 16,
+        "honey": 0,
+        "rice": 14,
+        "chicken": 16,
+        "water": 70,
+        "cheese": 12,
+        "oliveoil": 8,
+        "tea": 16
+      },
+      "dist": {
+        "الثقبة": 17,
+        "العقربية": 14,
+        "الخبر": 15,
+        "الدمام": 3.2,
+        "الجبيل": 86,
+        "khobar": 15,
+        "dammam": 3.2,
+        "jubail": 86
+      }
+    }
+  ]
+}

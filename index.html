@@ -3,13 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>وكيل متجر مفتوح — Open Store Agent</title>
-<meta name="description" content="A multi-branch store that is itself a network of five agents. Orders in Arabic or English, routed to the nearest branch that stocks the full cart. Zero servers.">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>وكيل متجر مفتوح v2 — Open Store Agent</title>
+<meta name="description" content="A multi-branch store that is itself a network of five agents. It routes orders to the nearest branch stocking the full cart, negotiates with partner stores' agent networks, and asks explicit consent before any irreversible cross-store order. Zero servers.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 :root{--ink:#0b1220;--panel:#111a2e;--panel2:#16223c;--line:#243355;--txt:#eef3ff;--mut:#9fb0d0;
---blue:#159FC6;--green:#73AE46;--orange:#F5A126;--navy:#144F74;--gold:#f5c66b;--red:#ff6b6b;
+--blue:#159FC6;--green:#73AE46;--orange:#F5A126;--navy:#144F74;--gold:#f5c66b;--red:#ff6b6b;--pink:#ff8fab;
 --r:20px;--shadow:0 24px 60px rgba(0,0,0,.45)}
 *{box-sizing:border-box;margin:0}
 body{font-family:"IBM Plex Sans Arabic",Inter,system-ui,sans-serif;background:
@@ -24,17 +27,23 @@ header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:10px 0 22
 h1{font-size:clamp(26px,4vw,42px);letter-spacing:-.5px;line-height:1.15}
 h1 .en{font-family:Inter;font-weight:800;background:linear-gradient(90deg,var(--blue),var(--green),var(--orange));
  -webkit-background-clip:text;background-clip:text;color:transparent}
-.sub{color:var(--mut);max-width:760px;line-height:1.8}
-.badges{margin-inline-start:auto;display:flex;gap:8px;flex-wrap:wrap}
+.ver{display:inline-block;vertical-align:middle;background:linear-gradient(135deg,var(--orange),#d97c06);color:#1a1206;
+ font-family:Inter;font-weight:800;font-size:14px;padding:3px 12px;border-radius:999px;margin-inline-start:8px;
+ box-shadow:0 6px 18px rgba(245,161,38,.4)}
+.sub{color:var(--mut);max-width:780px;line-height:1.8}
+.badges{margin-inline-start:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .badge{border:1px solid var(--line);background:rgba(255,255,255,.04);padding:7px 13px;border-radius:999px;font-size:13px;color:var(--mut)}
 .badge b{color:var(--txt)}
+.langbtn{border:1px solid var(--blue);background:rgba(21,159,198,.14);color:var(--txt);border-radius:999px;
+ padding:8px 18px;font:inherit;font-weight:700;cursor:pointer;transition:.25s}
+.langbtn:hover{background:rgba(21,159,198,.3);transform:translateY(-2px)}
 .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:18px}
 @media(max-width:940px){.grid{grid-template-columns:1fr}}
 .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);
  border-radius:var(--r);box-shadow:var(--shadow);padding:20px}
 .card h2{font-size:18px;margin-bottom:6px}
 .card .hint{color:var(--mut);font-size:13.5px;line-height:1.7;margin-bottom:14px}
-/* agent network */
+section.card{margin-bottom:18px}
 .agents{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:8px 0 4px}
 .agent{text-align:center;flex:1;transition:.35s;opacity:.45;transform:translateY(2px)}
 .agent .dot{width:52px;height:52px;margin:auto;border-radius:50%;display:grid;place-items:center;font-size:23px;
@@ -45,18 +54,13 @@ h1 .en{font-family:Inter;font-weight:800;background:linear-gradient(90deg,var(--
 .link{flex:.6;height:2px;background:linear-gradient(90deg,var(--line),var(--blue),var(--line));
  background-size:200% 100%;animation:flow 2.2s linear infinite;border-radius:2px;margin-bottom:26px}
 @keyframes flow{to{background-position:-200% 0}}
-/* map */
 .map{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);
  background:radial-gradient(600px 300px at 70% 0%,rgba(21,159,198,.16),transparent),#0a1428}
 .map svg{display:block;width:100%;height:auto}
 .route-path{stroke-dasharray:7 7;animation:dash 1.1s linear infinite}
 @keyframes dash{to{stroke-dashoffset:-14}}
-.pin{cursor:pointer}
-.pin circle.core{transition:.3s}
-.pin.sel circle.core{r:13}
 .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--mut)}
 .legend i{width:11px;height:11px;border-radius:50%;display:inline-block;margin-inline-end:6px}
-/* branches */
 .branches{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
 @media(max-width:700px){.branches{grid-template-columns:1fr}}
 .branch{border:1px solid var(--line);border-radius:16px;padding:14px;background:rgba(255,255,255,.03);transition:.3s}
@@ -66,8 +70,7 @@ h1 .en{font-family:Inter;font-weight:800;background:linear-gradient(90deg,var(--
 .ok{color:var(--green)}.bad{color:var(--red)}.warn{color:var(--orange)}
 .stockbar{height:6px;border-radius:4px;background:#0d1730;margin-top:8px;overflow:hidden}
 .stockbar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--c),var(--green))}
-/* chat */
-.chat{display:flex;flex-direction:column;height:100%}
+.chat{display:flex;flex-direction:column}
 .msgs{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px;min-height:300px;max-height:460px;padding-inline-end:4px}
 .msg{max-width:88%;padding:11px 15px;border-radius:18px;line-height:1.75;font-size:14.5px;animation:pop .35s cubic-bezier(.2,.9,.3,1.2)}
 @keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}}
@@ -79,13 +82,16 @@ h1 .en{font-family:Inter;font-weight:800;background:linear-gradient(90deg,var(--
  padding:8px 14px;cursor:pointer;font:inherit;font-size:13px;transition:.25s}
 .chip:hover{border-color:var(--blue);transform:translateY(-2px)}
 .composer{display:flex;gap:10px}
-.composer input{flex:1;background:#0d1730;border:1px solid var(--line);border-radius:14px;color:var(--txt);
- padding:14px 16px;font:inherit;font-size:15px;outline:none}
-.composer input:focus{border-color:var(--blue)}
-.composer button{background:linear-gradient(135deg,var(--green),#4e7d2e);border:0;color:#fff;border-radius:14px;
- padding:0 24px;font:inherit;font-weight:700;cursor:pointer;transition:.25s}
-.composer button:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(115,174,70,.35)}
-/* cart + catalog */
+.composer input,.field input{flex:1;background:#0d1730;border:1px solid var(--line);border-radius:14px;color:var(--txt);
+ padding:14px 16px;font:inherit;font-size:15px;outline:none;min-width:0}
+.composer input:focus,.field input:focus{border-color:var(--blue)}
+.btn{background:linear-gradient(135deg,var(--green),#4e7d2e);border:0;color:#fff;border-radius:14px;
+ padding:13px 24px;font:inherit;font-weight:700;cursor:pointer;transition:.25s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(115,174,70,.35)}
+.btn.blue{background:linear-gradient(135deg,var(--blue),var(--navy))}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--txt)}
+.btn.danger{background:linear-gradient(135deg,#e05252,#9c2b2b)}
+.field{display:flex;gap:10px;flex-wrap:wrap}
 .cartline{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px dashed var(--line)}
 .cartline .em{font-size:26px}.cartline .nm{flex:1}.cartline .nm small{color:var(--mut);display:block}
 .qty{display:flex;align-items:center;gap:8px}
@@ -99,11 +105,53 @@ h1 .en{font-family:Inter;font-weight:800;background:linear-gradient(90deg,var(--
 .prod:hover{transform:translateY(-4px);border-color:var(--blue)}
 .prod .em{font-size:34px}.prod h4{font-size:14px;margin:8px 0 3px;line-height:1.5}
 .prod .pr{color:var(--gold);font-weight:800}.prod .st{font-size:12px;color:var(--mut);margin-top:5px;line-height:1.7}
-.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 18px}
 @media(max-width:700px){.metrics{grid-template-columns:repeat(2,1fr)}}
 .metric{text-align:center;padding:18px 10px}
 .metric .n{font-size:30px;font-weight:800;font-family:Inter}
 .metric .l{color:var(--mut);font-size:12.5px;margin-top:4px;line-height:1.6}
+/* negotiation */
+.nego{border:1px solid rgba(255,143,171,.4);border-radius:16px;padding:16px;background:rgba(255,143,171,.05)}
+.nego h3{font-size:15.5px;margin-bottom:10px}
+.step{display:flex;gap:12px;padding:10px 0;border-bottom:1px dashed var(--line);animation:pop .4s both;line-height:1.75;font-size:14px}
+.step:last-child{border-bottom:0}
+.step .ic{font-size:20px;flex:none}
+.step .who2{font-size:11.5px;color:var(--pink);font-weight:700;font-family:Inter}
+.step.declined{opacity:.75}.step.consent{background:rgba(245,161,38,.08);border-radius:12px;padding-inline:10px}
+.offerbox{margin-top:14px;border:1px solid var(--orange);border-radius:16px;padding:16px;background:rgba(245,161,38,.07);line-height:2}
+.offerbox .grand{font-size:20px;font-weight:800;color:var(--gold)}
+/* consent modal */
+.overlay{position:fixed;inset:0;background:rgba(4,8,18,.78);backdrop-filter:blur(6px);display:none;
+ place-items:center;z-index:50;padding:18px}
+.overlay.show{display:grid}
+.modal{max-width:520px;width:100%;background:linear-gradient(180deg,var(--panel2),var(--panel));
+ border:2px solid var(--orange);border-radius:24px;box-shadow:var(--shadow);padding:26px;animation:pop .35s cubic-bezier(.2,.9,.3,1.15)}
+.modal h2{font-size:20px;margin-bottom:8px}
+.modal p{color:var(--mut);line-height:1.85;font-size:14.5px}
+.modal .facts{margin:16px 0;border:1px solid var(--line);border-radius:16px;padding:14px 18px;line-height:2.1;background:#0d1730}
+.modal .facts b{color:var(--gold)}
+.modal .row{display:flex;gap:12px;flex-wrap:wrap}
+.modal .row .btn{flex:1}
+/* simulation */
+.simgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+@media(max-width:700px){.simgrid{grid-template-columns:repeat(2,1fr)}}
+.simstat{text-align:center;border:1px solid var(--line);border-radius:16px;padding:16px 8px;background:rgba(255,255,255,.03)}
+.simstat .n{font-size:28px;font-weight:800;font-family:Inter}
+.simstat .l{color:var(--mut);font-size:12.5px;margin-top:4px;line-height:1.6}
+.bars{margin:18px 0}
+.bar-row{display:grid;grid-template-columns:170px 1fr 110px;gap:12px;align-items:center;margin:10px 0;font-size:13.5px}
+@media(max-width:640px){.bar-row{grid-template-columns:110px 1fr 84px}}
+.bar-track{height:26px;border-radius:8px;background:#0d1730;overflow:hidden}
+.bar-fill{height:100%;border-radius:8px;width:0;transition:width 1.4s cubic-bezier(.2,.8,.25,1)}
+.bar-fill.manual{background:linear-gradient(90deg,#e05252,var(--orange))}
+.bar-fill.agents{background:linear-gradient(90deg,var(--blue),var(--green))}
+.assump{color:var(--mut);font-size:12.5px;line-height:1.9;border-top:1px dashed var(--line);padding-top:12px;margin-top:14px}
+.sibling{background:linear-gradient(135deg,rgba(21,159,198,.16),rgba(115,174,70,.12));border:1px solid rgba(21,159,198,.45)}
+.sibling .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
+@media(max-width:760px){.sibling .cols{grid-template-columns:1fr}}
+.sibling .col{border:1px solid var(--line);border-radius:16px;padding:16px;background:rgba(11,18,32,.55);line-height:1.85;font-size:14px}
+.sibling .col h3{font-size:15px;margin-bottom:6px}
+.status{font-size:13px;line-height:1.8;margin-top:10px}
 footer{color:var(--mut);text-align:center;line-height:2;margin-top:34px;font-size:13.5px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -113,131 +161,260 @@ footer{color:var(--mut);text-align:center;line-height:2;margin-top:34px;font-siz
 <header>
   <div class="logo">🧭</div>
   <div>
-    <h1>وكيل متجر مفتوح <span class="en">Open Store Agent</span></h1>
-    <p class="sub">متجر متعدد الفروع هو نفسه شبكة من خمسة وكلاء: يستقبل طلبك بالعربية أو الإنجليزية،
-    يطابقه مع الكتالوج الحقيقي فقط، ويوجّهه لأقرب فرع يغطي سلتك كاملة — ويشرح قراره. بلا خادم، بلا مفاتيح.</p>
+    <h1><span data-i18n="title">وكيل متجر مفتوح</span> <span class="en">Open Store Agent</span><span class="ver">v2.0</span></h1>
+    <p class="sub" data-i18n="subtitle"></p>
   </div>
   <div class="badges">
-    <span class="badge"><b>5</b> وكلاء</span><span class="badge"><b>3</b> فروع</span>
-    <span class="badge"><b>0</b> خوادم</span><span class="badge">عربي / English</span>
+    <span class="badge"><b>5</b> <span data-i18n="bAgents"></span></span>
+    <span class="badge"><b>3+2</b> <span data-i18n="bBranches"></span></span>
+    <span class="badge"><b>0</b> <span data-i18n="bServers"></span></span>
+    <button class="langbtn" id="langBtn" type="button">English</button>
   </div>
 </header>
 
-<section class="card" aria-label="شبكة الوكلاء">
-  <h2>شبكة الوكلاء الحية</h2>
-  <p class="hint">كل رسالة تمر على الوكلاء، واللي اشتغل منها يضيء. الشبكة معلنة في
-  <a href="agent-network.json">agent-network.json</a> وتعمل كلها في متصفحك.</p>
+<section class="card">
+  <h2 data-i18n="netTitle"></h2>
+  <p class="hint" id="netHint"></p>
   <div class="agents" id="agents"></div>
 </section>
 
 <div class="metrics">
-  <div class="card metric"><div class="n" id="mOrders">0</div><div class="l">رسالة عالجتها الشبكة</div></div>
-  <div class="card metric"><div class="n" id="mReroute">0</div><div class="l">إعادة توجيه بسبب نقص مخزون</div></div>
-  <div class="card metric"><div class="n" id="mRefused">0</div><div class="l">منتج مرفوض بدل اختراعه</div></div>
-  <div class="card metric"><div class="n" id="mEta">—</div><div class="l">زمن التوصيل المتوقع (دقيقة)</div></div>
+  <div class="card metric"><div class="n" id="mOrders">0</div><div class="l" data-i18n="mMsgs"></div></div>
+  <div class="card metric"><div class="n" id="mReroute">0</div><div class="l" data-i18n="mReroute"></div></div>
+  <div class="card metric"><div class="n" id="mCross">0</div><div class="l" data-i18n="mCross"></div></div>
+  <div class="card metric"><div class="n" id="mEta">—</div><div class="l" data-i18n="mEta"></div></div>
 </div>
 
 <div class="grid">
-  <div style="display:flex;flex-direction:column;gap:18px">
+  <div>
     <section class="card">
-      <h2>خريطة الفروع والتوجيه</h2>
-      <p class="hint">المسار المتحرك هو قرار وكيل التوجيه لحظة بلحظة. جرّب طلب بيض من الثقبة:
-      الفرع الأقرب نافد عنده البيض، فتتحول الطلبات للدمام مع شرح السبب.</p>
-      <div class="map"><svg id="map" viewBox="0 0 100 78" role="img" aria-label="خريطة الفروع"></svg></div>
+      <h2 data-i18n="mapTitle"></h2>
+      <p class="hint" data-i18n="mapHint"></p>
+      <div class="map"><svg id="map" viewBox="0 0 100 78" role="img" aria-label="branch map"></svg></div>
       <div class="legend" id="legend"></div>
       <div class="branches" id="branches"></div>
-      <div class="decision" id="decision">قرار التوجيه بيظهر هنا بعد أول طلب.</div>
+      <div class="decision" id="decision"></div>
+    </section>
+
+    <section class="card" id="negoCard" hidden>
+      <h2 data-i18n="negoTitle"></h2>
+      <p class="hint" data-i18n="negoHint"></p>
+      <div class="nego" id="negoBox"></div>
     </section>
 
     <section class="card">
-      <h2>الكتالوج الحقيقي</h2>
-      <p class="hint">اضغط أي منتج لإضافته. الأسعار والمخزون من بيانات المتجر فقط — الوكيل لا يخترع منتجًا ولا سعرًا.</p>
+      <h2 data-i18n="catalogTitle"></h2>
+      <p class="hint" data-i18n="catalogHint"></p>
       <div class="catalog" id="catalog"></div>
     </section>
   </div>
 
-  <div style="display:flex;flex-direction:column;gap:18px">
+  <div>
     <section class="card chat">
-      <h2>اطلب من الوكلاء</h2>
-      <p class="hint">اكتب طلبك وحيّك بأي لغة، أو جرّب الأمثلة:</p>
+      <h2 data-i18n="chatTitle"></h2>
+      <p class="hint" data-i18n="chatHint"></p>
       <div class="msgs" id="msgs"></div>
       <div class="chips" id="chips"></div>
       <form class="composer" id="composer">
-        <input id="input" autocomplete="off" placeholder="٢ حليب وبيض وخبز، حي الثقبة">
-        <button type="submit">إرسال</button>
+        <input id="input" autocomplete="off">
+        <button class="btn" type="submit" data-i18n="send"></button>
       </form>
     </section>
 
     <section class="card">
-      <h2>سلتك</h2>
-      <div id="cart"><p class="hint">فاضية حتى الآن.</p></div>
+      <h2 data-i18n="cartTitle"></h2>
+      <div id="cart"></div>
       <div class="totals" id="totals"></div>
       <div class="chips">
-        <button class="chip" id="confirmBtn">✅ أكّد الطلب</button>
-        <button class="chip" id="humanBtn">🧑‍💼 حوّلني لموظف</button>
-        <button class="chip" id="resetBtn">↺ طلب جديد</button>
+        <button class="chip" id="confirmBtn" type="button"></button>
+        <button class="chip" id="humanBtn" type="button"></button>
+        <button class="chip" id="resetBtn" type="button"></button>
       </div>
+    </section>
+
+    <section class="card">
+      <h2 data-i18n="importTitle"></h2>
+      <p class="hint" data-i18n="importHint"></p>
+      <div class="field">
+        <input id="importUrl" type="url" dir="ltr" placeholder="https://example.com/agent-network.json">
+        <button class="btn blue" id="importBtn" type="button" data-i18n="importBtn"></button>
+      </div>
+      <div class="status" id="importStatus"></div>
+    </section>
+
+    <section class="card">
+      <h2 data-i18n="byoTitle"></h2>
+      <p class="hint" data-i18n="byoHint"></p>
+      <div class="field">
+        <input id="byoKey" type="password" dir="ltr" autocomplete="off" placeholder="sk-… (optional)">
+        <button class="btn ghost" id="byoSave" type="button" data-i18n="byoSave"></button>
+        <button class="btn ghost" id="byoClear" type="button" data-i18n="byoClear"></button>
+      </div>
+      <div class="status" id="byoStatus"></div>
     </section>
   </div>
 </div>
 
-<footer>
-  Open Store Agent — شبكة وكلاء معلنة في agent-network.json وتعمل بلا خادم.<br>
-  بيانات الكتالوج والفروع تجريبية لإثبات تدفق الوكلاء، ولا تُدّعى نتائج عملاء.
-</footer>
+<section class="card">
+  <h2 data-i18n="simTitle"></h2>
+  <p class="hint" data-i18n="simHint"></p>
+  <button class="btn" id="simBtn" type="button" data-i18n="simBtn"></button>
+  <div id="simOut"></div>
+</section>
+
+<section class="card sibling">
+  <h2 data-i18n="sibTitle"></h2>
+  <p class="hint" data-i18n="sibHint"></p>
+  <div class="cols">
+    <div class="col"><h3 data-i18n="sib1T"></h3><p data-i18n="sib1"></p></div>
+    <div class="col"><h3 data-i18n="sib2T"></h3><p data-i18n="sib2"></p></div>
+    <div class="col"><h3 data-i18n="sib3T"></h3><p data-i18n="sib3"></p></div>
+  </div>
+  <p class="status"><a href="https://msarpro.com" target="_blank" rel="noopener">msarpro.com</a> ·
+  <a href="actions.json?v=2.0.0">actions.json</a> ·
+  <a href="agent-network.json?v=2.0.0">agent-network.json</a> ·
+  <a href="partner-network.json?v=2.0.0">partner-network.json</a></p>
+</section>
+
+<footer id="footer"></footer>
 </div>
 
-<script src="agent-runtime.js"></script>
+<div class="overlay" id="consentOverlay" role="dialog" aria-modal="true" aria-labelledby="consentTitle">
+  <div class="modal">
+    <h2 id="consentTitle"></h2>
+    <p id="consentBody"></p>
+    <div class="facts" id="consentFacts"></div>
+    <div class="row">
+      <button class="btn" id="consentYes" type="button"></button>
+      <button class="btn danger" id="consentNo" type="button"></button>
+    </div>
+  </div>
+</div>
+
+<script src="agent-runtime.js?v=2.0.0"></script>
 <script>
 (function(){
 "use strict";
-var A=window.OpenStoreAgent, session=A.createSession();
-var AGENTS=[
- {id:"reception",em:"👋",ar:"الاستقبال",c:"#159FC6"},
- {id:"catalog",em:"📚",ar:"الكتالوج",c:"#73AE46"},
- {id:"cart",em:"🛒",ar:"السلة",c:"#F5A126"},
- {id:"branch-router",em:"🧭",ar:"التوجيه",c:"#f5c66b"},
- {id:"delivery",em:"🛵",ar:"التوصيل",c:"#ff8fab"}];
-var stats={msgs:0,reroute:0,refused:0};
+var A=window.OpenStoreAgent, session=A.createSession(), lang="ar", lastRoute=null, lastNegotiation=null;
+var stats={msgs:0,reroute:0,cross:0};
 var $=function(id){return document.getElementById(id);};
 var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});};
+function nm(o){return lang==="ar"?o.ar:o.en;}
 
-/* agents bar */
-$("agents").innerHTML=AGENTS.map(function(a,i){
- return (i?'<div class="link"></div>':'')+
- '<div class="agent" id="ag-'+a.id+'" style="--c:'+a.c+'"><div class="dot">'+a.em+'</div><small>'+a.ar+'<br>'+a.id+'</small></div>';
-}).join("");
+var STR={
+title:{ar:"وكيل متجر مفتوح",en:"Open Store Agent"},
+subtitle:{ar:"متجر متعدد الفروع هو نفسه شبكة من خمسة وكلاء: يستقبل طلبك بالعربية أو الإنجليزية، يوجّهه لأقرب فرع يغطي سلتك كاملة ويشرح قراره، وإذا عجزت فروعه فاوض شبكة متجر شريك — ولا ينفّذ على متجر آخر إلا بموافقتك الصريحة. بلا خادم، بلا مفاتيح.",
+ en:"A multi-branch store that is itself a network of five agents: it takes orders in Arabic or English, routes them to the nearest branch stocking the full cart and explains why — and when its own branches can't cover, it negotiates with a partner store's agent network, executing there only with your explicit consent. Zero servers, zero keys."},
+bAgents:{ar:"وكلاء",en:"agents"},bBranches:{ar:"فروع (مع الشريك)",en:"branches (incl. partner)"},bServers:{ar:"خوادم",en:"servers"},
+netTitle:{ar:"شبكة الوكلاء الحية",en:"The live agent network"},
+mMsgs:{ar:"رسالة عالجتها الشبكة",en:"messages handled"},mReroute:{ar:"إعادة توجيه بسبب نقص مخزون",en:"stock-driven reroutes"},
+mCross:{ar:"تفاوض مع شبكة شريك",en:"cross-store negotiations"},mEta:{ar:"زمن التوصيل المتوقع (دقيقة)",en:"expected delivery (min)"},
+mapTitle:{ar:"خريطة الفروع والتوجيه",en:"Branch map & routing"},
+mapHint:{ar:"المسار المتحرك هو قرار وكيل التوجيه لحظة بلحظة. جرّب طلب بيض من الثقبة: الأقرب نافد عنده البيض، فيتحول الطلب للدمام مع شرح السبب. وجرّب «عسل وبيض» لترى التفاوض مع الشريك.",
+ en:"The animated path is the router's decision in real time. Order eggs from Al Thuqbah: the nearest branch is out, so it reroutes to Dammam with the reason. Try “honey and eggs” to watch cross-store negotiation."},
+negoTitle:{ar:"🤝 التفاوض بين الشبكتين",en:"🤝 Negotiation between the two networks"},
+negoHint:{ar:"وكيل التوجيه عندنا يفاوض شبكة المتجر الشريك المعلنة في partner-network.json خطوة بخطوة. الاستفسار لا ينفّذ شيئًا — التنفيذ على متجر آخر يحتاج نافذة موافقة صريحة.",
+ en:"Our router negotiates step by step with the partner store's declared network (partner-network.json). Asking executes nothing — placing the order on another store requires the explicit consent window."},
+catalogTitle:{ar:"الكتالوج الحقيقي",en:"The real catalog"},
+catalogHint:{ar:"اضغط أي منتج لإضافته. الأسعار والمخزون من بيانات المتجر فقط — الوكيل لا يخترع منتجًا ولا سعرًا.",
+ en:"Click any product to add it. Prices and stock come only from store data — the agent never invents an item or a price."},
+chatTitle:{ar:"اطلب من الوكلاء",en:"Order from the agents"},
+chatHint:{ar:"اكتب طلبك وحيّك بأي لغة، أو جرّب الأمثلة:",en:"Type your order and district in either language, or try:"},
+send:{ar:"إرسال",en:"Send"},cartTitle:{ar:"سلتك",en:"Your cart"},
+confirm:{ar:"✅ أكّد الطلب",en:"✅ Confirm order"},human:{ar:"🧑‍💼 حوّلني لموظف",en:"🧑‍💼 Human please"},reset:{ar:"↺ طلب جديد",en:"↺ New order"},
+importTitle:{ar:"🌐 استورد شبكة أي متجر آخر",en:"🌐 Import any other store's network"},
+importHint:{ar:"الصق رابط agent-network.json لأي متجر يعلن فروعه ومخزونه وأسعاره، وسيصبح هو الشريك الذي يفاوضه وكيل التوجيه. جرّب رابط partner-network.json من هذا الموقع نفسه. إن منع المتصفح الجلب (CORS) أو كان الملف ناقصًا، سنقول ذلك بصراحة بدل التظاهر بالنجاح.",
+ en:"Paste any store's agent-network.json URL (declaring branches, stock and prices) and it becomes the partner our router negotiates with. Try this site's own partner-network.json URL. If the browser blocks the fetch (CORS) or the file is incomplete, we say so honestly instead of pretending."},
+importBtn:{ar:"استيراد الشبكة",en:"Import network"},
+byoTitle:{ar:"🔑 مفتاح LLM اختياري (BYO)",en:"🔑 Optional BYO LLM key"},
+byoHint:{ar:"اختياري تمامًا: الوكلاء الأساسيون حتميون ويعملون بدونه. إن أدخلت مفتاحًا يُحفظ في متصفحك فقط (localStorage) ولا يُرسل لأي خادم من هذه الصفحة.",
+ en:"Fully optional: the core agents are deterministic and work without it. If you enter a key it is stored only in your browser (localStorage) and is never sent to any server by this page."},
+byoSave:{ar:"حفظ محليًا",en:"Save locally"},byoClear:{ar:"مسح",en:"Clear"},
+simTitle:{ar:"📊 محاكاة الأثر: ١٠٠ طلب",en:"📊 Impact simulation: 100 orders"},
+simHint:{ar:"محاكاة — ليست نتائج عملاء. تُولّد 100 سلة واقعية وتُمرَّر على محرك التوجيه والتفاوض نفسه، ثم تُقارن بمعالجة يدوية عبر واتساب بافتراضات معلنة أسفل النتائج. الأعداد من المحرك، لا أرقام مخترعة.",
+ en:"A simulation — not customer results. 100 realistic carts run through the same routing + negotiation engine, compared with manual WhatsApp handling under assumptions stated below the results. Counts come from the engine, not invented numbers."},
+simBtn:{ar:"▶ شغّل محاكاة ١٠٠ طلب",en:"▶ Run 100-order simulation"},
+sibTitle:{ar:"🏭 الأخ الإنتاجي: مسار برو",en:"🏭 The production sibling: Msar Pro"},
+sibHint:{ar:"هذا الموقع نموذج مفتوح، لكن منطق التوجيه نفسه يعمل حيًا في منتج حقيقي بناه نفس الفريق. لا ادعاءات عملاء أو إيرادات هنا — فقط ما هو منشور وقابل للفحص.",
+ en:"This site is an open model, but the same routing logic runs live in a real product by the same team. No customer or revenue claims — only what is published and checkable."},
+sib1T:{ar:"توجيه متعدد الفروع",en:"Multi-branch routing"},
+sib1:{ar:"مسار برو (msarpro.com) يوجّه طلبات المتاجر متعددة الفروع للفرع الصحيح حسب التغطية والمخزون — نفس فكرة وكيل التوجيه هنا، على بيانات متاجر حقيقية.",
+ en:"Msar Pro (msarpro.com) routes multi-branch store orders to the right branch by coverage and stock — the same branch-router idea, on real store data."},
+sib2T:{ar:"بوت واتساب + تطبيق مندوب",en:"WhatsApp bot + courier app"},
+sib2:{ar:"طلبات واتساب بالذكاء الاصطناعي، وثلاث واجهات حسب الدور (مدير، كاشير، مندوب)، وتطبيق مندوب أندرويد بتتبع مواقع وإشعارات.",
+ en:"AI WhatsApp ordering, three role-based interfaces (manager, cashier, courier), and an Android courier app with location tracking and notifications."},
+sib3T:{ar:"منشور في سوق زد",en:"Published on the Zid app market"},
+sib3:{ar:"المنصة معتمدة ومنشورة في سوق تطبيقات زد ومرتبطة عبر Zid API/Webhooks، مع إدارة مخزون واستيراد جماعي من Excel.",
+ en:"The platform is approved and published in the Zid app market, integrated via Zid API/Webhooks, with inventory management and bulk Excel import."},
+consentTitle:{ar:"⚠️ موافقة صريحة: طلب على متجر آخر",en:"⚠️ Explicit consent: order on another store"},
+consentBody:{ar:"فروعنا لا تغطي سلتك كاملة، والشريك يقدر. تنفيذ هذا الطلب إجراء لا رجعة فيه على شبكة متجر آخر (يحجز مخزونًا ويلزمك بالمبلغ)، لذلك لا يحدث إلا بموافقتك هنا. الرفض أو الإغلاق لا ينفّذ شيئًا.",
+ en:"Our branches can't cover your full cart; the partner can. Placing this order is irreversible on another store's network (it reserves stock and commits you to the total), so it only happens with your approval here. Declining or closing executes nothing."},
+consentYes:{ar:"✅ أوافق — نفّذ عند الشريك",en:"✅ Approve — place it with the partner"},
+consentNo:{ar:"✋ لا، ألغِ العرض",en:"✋ No, cancel the offer"},
+you:{ar:"أنت",en:"You"},network:{ar:"شبكة الوكلاء",en:"Agent network"},
+cartEmpty:{ar:"فاضية حتى الآن.",en:"Empty so far."},
+subtotal:{ar:"المجموع الفرعي",en:"Subtotal"},fee:{ar:"رسوم التوصيل",en:"Delivery fee"},
+feeLater:{ar:"تُحسب بعد تحديد الحي",en:"calculated once district is known"},total:{ar:"الإجمالي",en:"Total"},sar:{ar:"ر.س",en:"SAR"},
+stock:{ar:"المخزون",en:"Stock"},outAll:{ar:"نافد في كل الفروع",en:"out of stock everywhere"},
+drivers:{ar:"مناديب",en:"couriers"},prep:{ar:"تحضير",en:"prep"},min:{ar:"دقيقة",en:"min"},km:{ar:"كم",en:"km"},
+waiting:{ar:"بانتظار طلبك",en:"waiting for your order"},chosen:{ar:"✅ الفرع المختار — يغطي سلتك كاملة",en:"✅ Chosen branch — full cart in stock"},
+covers:{ar:"يغطي السلة",en:"covers the cart"},missing:{ar:"ناقص",en:"Missing"},
+decisionIdle:{ar:"قرار التوجيه بيظهر هنا بعد أول طلب.",en:"The routing decision appears here after your first order."},
+greeting:{ar:"أهلًا! أنا شبكة وكلاء المتجر v2 — خمسة وكلاء يشتغلون معًا في متصفحك، ويقدرون يفاوضون شبكة متجر شريك إذا عجزت فروعنا. جرّب: «عسل وبيض، حي الثقبة» وشوف التفاوض ونافذة الموافقة.",
+ en:"Hi! I'm the store's v2 agent network — five agents working together in your browser, able to negotiate with a partner store's network when our branches can't cover. Try “honey and eggs, Al Thuqbah” and watch the negotiation and consent window."}
+};
+function t(k){return STR[k]?STR[k][lang]:k;}
+
+var AGENTS=[
+ {id:"reception",em:"👋",ar:"الاستقبال",en:"Reception",c:"#159FC6"},
+ {id:"catalog",em:"📚",ar:"الكتالوج",en:"Catalog",c:"#73AE46"},
+ {id:"cart",em:"🛒",ar:"السلة",en:"Cart",c:"#F5A126"},
+ {id:"branch-router",em:"🧭",ar:"التوجيه",en:"Router",c:"#f5c66b"},
+ {id:"delivery",em:"🛵",ar:"التوصيل",en:"Delivery",c:"#ff8fab"}];
+function renderAgents(){
+ $("agents").innerHTML=AGENTS.map(function(a,i){
+  return (i?'<div class="link"></div>':'')+
+  '<div class="agent" id="ag-'+a.id+'" style="--c:'+a.c+'"><div class="dot">'+a.em+'</div><small>'+nm(a)+'<br>'+a.id+'</small></div>';
+ }).join("");
+}
 function lightAgents(ids){
- AGENTS.forEach(function(a){$("ag-"+a.id).classList.remove("on");});
+ AGENTS.forEach(function(a){var el=$("ag-"+a.id);if(el)el.classList.remove("on");});
  ids.forEach(function(id,i){setTimeout(function(){var el=$("ag-"+id);if(el)el.classList.add("on");},i*260);});
 }
 
-/* map */
-var CUSTOMER={x:44,y:70,label:"أنت"};
+var CUSTOMER={x:44,y:70};
 function drawMap(route){
- var s="";
- s+='<defs><radialGradient id="sea" cx="80%" cy="0%"><stop offset="0%" stop-color="#123a5e"/><stop offset="100%" stop-color="#0a1428"/></radialGradient></defs>';
+ var s='<defs><radialGradient id="sea" cx="80%" cy="0%"><stop offset="0%" stop-color="#123a5e"/><stop offset="100%" stop-color="#0a1428"/></radialGradient></defs>';
  s+='<rect width="100" height="78" fill="url(#sea)"/>';
  for(var i=0;i<9;i++)s+='<line x1="'+(i*12.5)+'" y1="0" x2="'+(i*12.5)+'" y2="78" stroke="#16294d" stroke-width=".25"/>';
  for(var j=0;j<7;j++)s+='<line x1="0" y1="'+(j*13)+'" x2="100" y2="'+(j*13)+'" stroke="#16294d" stroke-width=".25"/>';
  s+='<text x="88" y="72" fill="#3d5a86" font-size="4.5" font-family="Inter">Arabian Gulf</text>';
  if(route&&!route.blocked){
    var b=route.best.branch;
-   s+='<path class="route-path" d="M'+CUSTOMER.x+' '+CUSTOMER.y+' Q '+((CUSTOMER.x+b.x)/2)+' '+((CUSTOMER.y+b.y)/2-9)+' '+b.x+' '+b.y+'" fill="none" stroke="'+b.color+'" stroke-width="1.1" stroke-linecap="round"/>';
-   s+='<circle r="1.7" fill="#fff"><animateMotion dur="2.4s" repeatCount="indefinite" path="M'+CUSTOMER.x+' '+CUSTOMER.y+' Q '+((CUSTOMER.x+b.x)/2)+' '+((CUSTOMER.y+b.y)/2-9)+' '+b.x+' '+b.y+'"/></circle>';
+   var path="M"+CUSTOMER.x+" "+CUSTOMER.y+" Q "+((CUSTOMER.x+b.x)/2)+" "+((CUSTOMER.y+b.y)/2-9)+" "+b.x+" "+b.y;
+   s+='<path class="route-path" d="'+path+'" fill="none" stroke="'+b.color+'" stroke-width="1.1" stroke-linecap="round"/>';
+   s+='<circle r="1.7" fill="#fff"><animateMotion dur="2.4s" repeatCount="indefinite" path="'+path+'"/></circle>';
  }
  A.BRANCHES.forEach(function(b){
    var sel=route&&!route.blocked&&route.best.branch.id===b.id;
-   s+='<g class="pin'+(sel?" sel":"")+'"><circle cx="'+b.x+'" cy="'+b.y+'" r="'+(sel?6.5:4.5)+'" fill="'+b.color+'" opacity=".22"/>'+
-      '<circle class="core" cx="'+b.x+'" cy="'+b.y+'" r="'+(sel?3.4:2.6)+'" fill="'+b.color+'" stroke="#fff" stroke-width=".7"/>'+
-      '<text x="'+b.x+'" y="'+(b.y-6)+'" text-anchor="middle" fill="#eef3ff" font-size="4.2" font-weight="700">'+esc(b.ar)+'</text></g>';
+   s+='<g><circle cx="'+b.x+'" cy="'+b.y+'" r="'+(sel?6.5:4.5)+'" fill="'+b.color+'" opacity=".22"/>'+
+      '<circle cx="'+b.x+'" cy="'+b.y+'" r="'+(sel?3.4:2.6)+'" fill="'+b.color+'" stroke="#fff" stroke-width=".7"/>'+
+      '<text x="'+b.x+'" y="'+(b.y-6)+'" text-anchor="middle" fill="#eef3ff" font-size="4.2" font-weight="700">'+esc(nm(b))+'</text></g>';
+ });
+ /* partner branches, dashed halo = another network */
+ var partner=session.partner||A.PARTNER;
+ (partner.branches||[]).forEach(function(b){
+   if(b.x==null)return;
+   s+='<g><circle cx="'+b.x+'" cy="'+b.y+'" r="5" fill="none" stroke="'+(b.color||"#ff8fab")+'" stroke-width=".5" stroke-dasharray="1.6 1.2"/>'+
+      '<circle cx="'+b.x+'" cy="'+b.y+'" r="2.2" fill="'+(b.color||"#ff8fab")+'" stroke="#fff" stroke-width=".6"/>'+
+      '<text x="'+b.x+'" y="'+(b.y-6.5)+'" text-anchor="middle" fill="#ffb3c6" font-size="3.6" font-weight="700">'+esc(nm(b))+'</text></g>';
  });
  s+='<circle cx="'+CUSTOMER.x+'" cy="'+CUSTOMER.y+'" r="2.4" fill="#fff" stroke="#159FC6" stroke-width="1"/>'+
-    '<text x="'+CUSTOMER.x+'" y="'+(CUSTOMER.y+6.5)+'" text-anchor="middle" fill="#fff" font-size="4.2" font-weight="700">أنت · '+(session.district?esc(session.district):"")+'</text>';
+    '<text x="'+CUSTOMER.x+'" y="'+(CUSTOMER.y+6.5)+'" text-anchor="middle" fill="#fff" font-size="4.2" font-weight="700">'+t("you")+(session.district?" · "+esc(session.district):"")+'</text>';
  $("map").innerHTML=s;
  $("legend").innerHTML=A.BRANCHES.map(function(b){
-   return '<span><i style="background:'+b.color+'"></i>'+esc(b.ar)+' · '+esc(b.hours)+' · '+b.drivers+' مناديب</span>';
- }).join("");
+   return '<span><i style="background:'+b.color+'"></i>'+esc(nm(b))+' · '+esc(b.hours)+' · '+b.drivers+' '+t("drivers")+'</span>';
+ }).join("")+'<span><i style="background:#ff8fab"></i>'+esc(lang==="ar"?partner.nameAr:partner.nameEn)+'</span>';
 }
 
 function renderBranches(route){
@@ -245,15 +422,15 @@ function renderBranches(route){
   var info=route?route.all.filter(function(x){return x.branch.id===b.id;})[0]:null;
   var sel=route&&!route.blocked&&route.best.branch.id===b.id;
   var totalStock=Object.keys(b.stock).reduce(function(a,k){return a+b.stock[k];},0);
-  var verdict='<span class="warn">بانتظار طلبك</span>';
+  var verdict='<span class="warn">'+t("waiting")+'</span>';
   if(info){
-    if(sel)verdict='<span class="ok">✅ الفرع المختار — يغطي سلتك كاملة</span>';
-    else if(info.coverage.full)verdict='<span class="ok">يغطي السلة</span>'+(info.distanceKm!=null?' · '+info.distanceKm+' كم':'');
-    else verdict='<span class="bad">ناقص: '+info.coverage.missing.map(function(m){return esc(A.itemById(m.id).ar);}).join("، ")+'</span>';
+    if(sel)verdict='<span class="ok">'+t("chosen")+'</span>';
+    else if(info.coverage.full)verdict='<span class="ok">'+t("covers")+'</span>'+(info.distanceKm!=null?' · '+info.distanceKm+' '+t("km"):'');
+    else verdict='<span class="bad">'+t("missing")+': '+info.coverage.missing.map(function(m){return esc(nm(A.itemById(m.id)));}).join("، ")+'</span>';
   }
-  return '<div class="branch'+(sel?" sel":"")+'" style="--c:'+b.color+'"><h3 style="color:'+b.color+'">'+esc(b.ar)+'</h3>'+
-   '<div class="meta">'+esc(b.city)+' · '+esc(b.hours)+'<br>تحضير '+b.prepMin+' دقيقة · '+b.drivers+' مناديب'+
-   (info&&info.distanceKm!=null?'<br>المسافة '+info.distanceKm+' كم · توصيل '+info.etaMin+' دقيقة · '+info.fee+' ر.س':'')+'</div>'+
+  return '<div class="branch'+(sel?" sel":"")+'" style="--c:'+b.color+'"><h3 style="color:'+b.color+'">'+esc(nm(b))+'</h3>'+
+   '<div class="meta">'+esc(b.city)+' · '+esc(b.hours)+'<br>'+t("prep")+' '+b.prepMin+' '+t("min")+' · '+b.drivers+' '+t("drivers")+
+   (info&&info.distanceKm!=null?'<br>'+info.distanceKm+' '+t("km")+' · '+info.etaMin+' '+t("min")+' · '+info.fee+' '+t("sar"):'')+'</div>'+
    '<div class="stockbar"><i style="width:'+Math.min(100,totalStock/2.6)+'%"></i></div>'+
    '<div class="verdict">'+verdict+'</div></div>';
  }).join("");
@@ -261,95 +438,279 @@ function renderBranches(route){
 
 function renderDecision(route){
  var el=$("decision");
- if(!route||!session.cart.length){el.innerHTML="قرار التوجيه بيظهر هنا بعد أول طلب.";return;}
+ if(!route||!session.cart.length){el.textContent=t("decisionIdle");return;}
  if(route.blocked){
-   el.innerHTML="<b>القرار: إيقاف التأكيد.</b> ما فيه فرع واحد يغطي سلتك كاملة، والوكيل يرفض تقسيم طلبك بصمت أو ادعاء توفر غير حقيقي. عدّل السلة وبيعيد التوجيه فورًا.";
+   el.innerHTML=lang==="ar"
+    ?"<b>القرار: إيقاف التأكيد المحلي.</b> ما فيه فرع عندنا يغطي سلتك كاملة، والوكيل يرفض تقسيم طلبك بصمت أو ادعاء توفر غير حقيقي — بدل ذلك فاوض شبكة الشريك (انظر لوحة التفاوض)، والتنفيذ هناك يحتاج موافقتك الصريحة."
+    :"<b>Decision: local confirmation blocked.</b> No branch of ours covers your full cart, and the agent refuses to silently split it or claim false availability — instead it negotiated with the partner network (see the negotiation panel), and execution there needs your explicit consent.";
  }else if(route.rerouted){
-   el.innerHTML="<b>القرار: إعادة توجيه مفسّرة.</b> الأقرب "+esc(route.nearest.branch.ar)+
-    " ناقص عنده "+route.nearest.coverage.missing.map(function(m){return esc(A.itemById(m.id).ar);}).join("، ")+
-    "، فاختار الوكيل "+esc(route.best.branch.ar)+" ("+route.best.distanceKm+" كم) لأنه الوحيد الأقرب بتغطية كاملة. التوصيل "+route.best.etaMin+" دقيقة والرسوم "+route.best.fee+" ر.س.";
+   el.innerHTML=(lang==="ar"
+    ?"<b>القرار: إعادة توجيه مفسّرة.</b> الأقرب "+esc(nm(route.nearest.branch))+" ناقص عنده "+route.nearest.coverage.missing.map(function(m){return esc(nm(A.itemById(m.id)));}).join("، ")+"، فاختار الوكيل "+esc(nm(route.best.branch))+" ("+route.best.distanceKm+" كم) لأنه الأقرب بتغطية كاملة. التوصيل "+route.best.etaMin+" دقيقة والرسوم "+route.best.fee+" ر.س."
+    :"<b>Decision: explained reroute.</b> Nearer "+esc(nm(route.nearest.branch))+" lacks "+route.nearest.coverage.missing.map(function(m){return esc(nm(A.itemById(m.id)));}).join(", ")+", so the router chose "+esc(nm(route.best.branch))+" ("+route.best.distanceKm+" km), the nearest with full coverage. ETA "+route.best.etaMin+" min, fee "+route.best.fee+" SAR.");
  }else{
-   el.innerHTML="<b>القرار: "+esc(route.best.branch.ar)+".</b> أقرب فرع ويغطي سلتك كاملة"+
-    (route.best.distanceKm!=null?" على بعد "+route.best.distanceKm+" كم، توصيل "+route.best.etaMin+" دقيقة، رسوم "+route.best.fee+" ر.س":"")+".";
+   el.innerHTML=(lang==="ar"
+    ?"<b>القرار: "+esc(nm(route.best.branch))+".</b> أقرب فرع ويغطي سلتك كاملة"+(route.best.distanceKm!=null?" على بعد "+route.best.distanceKm+" كم، توصيل "+route.best.etaMin+" دقيقة، رسوم "+route.best.fee+" ر.س":"")+"."
+    :"<b>Decision: "+esc(nm(route.best.branch))+".</b> Nearest branch with your full cart in stock"+(route.best.distanceKm!=null?" at "+route.best.distanceKm+" km, ETA "+route.best.etaMin+" min, fee "+route.best.fee+" SAR":"")+".");
  }
 }
 
+
 function renderCart(route){
  var box=$("cart");
- if(!session.cart.length){box.innerHTML='<p class="hint">فاضية حتى الآن.</p>';$("totals").innerHTML="";return;}
+ if(!session.cart.length){box.innerHTML='<p class="hint">'+t("cartEmpty")+'</p>';$("totals").innerHTML="";return;}
  box.innerHTML=session.cart.map(function(l){
   var it=A.itemById(l.id);
-  return '<div class="cartline"><span class="em">'+it.emoji+'</span><div class="nm">'+esc(it.ar)+
-   '<small>'+A.money(it.price)+' ر.س / '+esc(it.unit)+'</small></div>'+
-   '<div class="qty"><button data-dec="'+l.id+'" aria-label="إنقاص">−</button><b>'+l.qty+'</b>'+
-   '<button data-inc="'+l.id+'" aria-label="زيادة">+</button></div>'+
+  return '<div class="cartline"><span class="em">'+it.emoji+'</span><div class="nm">'+esc(nm(it))+
+   '<small>'+A.money(it.price)+' '+t("sar")+' / '+esc(it.unit)+'</small></div>'+
+   '<div class="qty"><button data-dec="'+l.id+'" aria-label="-">−</button><b>'+l.qty+'</b>'+
+   '<button data-inc="'+l.id+'" aria-label="+">+</button></div>'+
    '<b>'+A.money(it.price*l.qty)+'</b></div>';
  }).join("");
  var tot=A.cartTotals(session.cart);
  var fee=route&&!route.blocked&&route.best.fee!=null?route.best.fee:0;
- $("totals").innerHTML="المجموع الفرعي: "+A.money(tot.subtotal)+" ر.س<br>رسوم التوصيل: "+
-  (fee?A.money(fee)+" ر.س":"تُحسب بعد تحديد الحي")+
-  '<div class="grand">الإجمالي: '+A.money(tot.subtotal+fee)+' ر.س</div>';
+ $("totals").innerHTML=t("subtotal")+": "+A.money(tot.subtotal)+" "+t("sar")+"<br>"+t("fee")+": "+
+  (fee?A.money(fee)+" "+t("sar"):t("feeLater"))+
+  '<div class="grand">'+t("total")+': '+A.money(tot.subtotal+fee)+' '+t("sar")+'</div>';
  box.querySelectorAll("[data-inc]").forEach(function(b){b.onclick=function(){changeQty(b.dataset.inc,1);};});
  box.querySelectorAll("[data-dec]").forEach(function(b){b.onclick=function(){changeQty(b.dataset.dec,-1);};});
 }
 function changeQty(id,d){
  var line=session.cart.filter(function(l){return l.id===id;})[0];if(!line)return;
  line.qty+=d; if(line.qty<=0)session.cart=session.cart.filter(function(l){return l.id!==id;});
+ session.pendingConsent=null;
  refresh(A.route(session.cart,session.district));
 }
 
 function renderCatalog(){
  $("catalog").innerHTML=A.CATALOG.map(function(it){
   var avail=A.BRANCHES.filter(function(b){return (b.stock[it.id]||0)>0;})
-    .map(function(b){return b.ar.replace("فرع ","")+" "+b.stock[it.id];}).join(" · ");
-  return '<div class="prod" data-add="'+it.id+'" title="أضف للسلة"><div class="em">'+it.emoji+'</div>'+
-   '<h4>'+esc(it.ar)+'</h4><div class="pr">'+A.money(it.price)+' ر.س</div>'+
-   '<div class="st">'+esc(it.cat)+' · المخزون: '+esc(avail||"نافد في كل الفروع")+'</div></div>';
+    .map(function(b){return nm(b).replace("فرع ","")+" "+b.stock[it.id];}).join(" · ");
+  return '<div class="prod" data-add="'+it.id+'"><div class="em">'+it.emoji+'</div>'+
+   '<h4>'+esc(nm(it))+'</h4><div class="pr">'+A.money(it.price)+' '+t("sar")+'</div>'+
+   '<div class="st">'+esc(it.cat)+' · '+t("stock")+': '+esc(avail||t("outAll"))+'</div></div>';
  }).join("");
  $("catalog").querySelectorAll("[data-add]").forEach(function(el){
   el.onclick=function(){send("1 "+A.itemById(el.dataset.add).ar+(session.district?"، "+session.district:""));};
  });
 }
 
+/* ---- negotiation panel + consent window ---- */
+function renderNegotiation(neg){
+ lastNegotiation=neg;
+ var card=$("negoCard");
+ if(!neg||!neg.steps.length){card.hidden=true;return;}
+ card.hidden=false;
+ var icons={"cross-store-quote-request":"📡","message-routing":"↪️","branch-quote":"✅","branch-decline":"🚫",
+   "quote-declined":"🚫","negotiation-failed":"🛑","consent-request":"⚠️"};
+ $("negoBox").innerHTML=neg.steps.map(function(st,i){
+   return '<div class="step '+esc(st.status)+'" style="animation-delay:'+(i*0.45)+'s">'+
+    '<span class="ic">'+(icons[st.action]||"🤖")+'</span><div>'+
+    '<div class="who2">'+esc(st.from)+' → '+esc(st.to)+' · '+esc(st.action)+'</div>'+
+    esc(lang==="ar"?st.ar:st.en)+'</div></div>';
+ }).join("")+(neg.offer?
+   '<div class="offerbox">'+
+   (lang==="ar"
+     ?"عرض الشريك: <b>"+esc(neg.offer.branchAr)+"</b> · المنتجات "+A.money(neg.offer.subtotal)+" ر.س + توصيل "+A.money(neg.offer.fee)+" ر.س"+
+       " (فرق الأسعار عن متجرنا "+(neg.offer.priceDeltaVsOurs>=0?"+":"")+A.money(neg.offer.priceDeltaVsOurs)+" ر.س) · التوصيل "+neg.offer.etaMin+" دقيقة"+
+       '<div class="grand">الإجمالي عند الشريك: '+A.money(neg.offer.total)+' ر.س</div>'+
+       '<button class="btn" id="openConsent" type="button">⚠️ مراجعة نافذة الموافقة</button>'
+     :"Partner offer: <b>"+esc(neg.offer.branchEn)+"</b> · items "+A.money(neg.offer.subtotal)+" SAR + delivery "+A.money(neg.offer.fee)+" SAR"+
+       " (price delta vs our store "+(neg.offer.priceDeltaVsOurs>=0?"+":"")+A.money(neg.offer.priceDeltaVsOurs)+" SAR) · ETA "+neg.offer.etaMin+" min"+
+       '<div class="grand">Partner total: '+A.money(neg.offer.total)+' SAR</div>'+
+       '<button class="btn" id="openConsent" type="button">⚠️ Review the consent window</button>')+
+   '</div>':"");
+ var btn=$("openConsent");
+ if(btn)btn.onclick=function(){showConsent(neg.offer);};
+ if(card.scrollIntoView)try{card.scrollIntoView({behavior:"smooth",block:"nearest"});}catch(e){}
+}
+function showConsent(offer){
+ if(!offer)return;
+ $("consentTitle").textContent=t("consentTitle");
+ $("consentBody").textContent=t("consentBody");
+ $("consentFacts").innerHTML=(lang==="ar"
+   ?"المتجر الشريك: <b>"+esc(offer.partnerNameAr)+"</b><br>الفرع المنفّذ: <b>"+esc(offer.branchAr)+"</b><br>"+
+     "المنتجات: "+offer.items.map(function(l){return l.qty+"× "+esc(A.itemById(l.id).ar);}).join("، ")+"<br>"+
+     "الإجمالي: <b>"+A.money(offer.total)+" ر.س</b> (منتجات "+A.money(offer.subtotal)+" + توصيل "+A.money(offer.fee)+")<br>"+
+     "زمن التوصيل: <b>"+offer.etaMin+" دقيقة</b> · الإجراء: <b>cross-store-order</b> (consent_required)"
+   :"Partner store: <b>"+esc(offer.partnerNameEn)+"</b><br>Executing branch: <b>"+esc(offer.branchEn)+"</b><br>"+
+     "Items: "+offer.items.map(function(l){return l.qty+"× "+esc(A.itemById(l.id).en);}).join(", ")+"<br>"+
+     "Total: <b>"+A.money(offer.total)+" SAR</b> (items "+A.money(offer.subtotal)+" + delivery "+A.money(offer.fee)+")<br>"+
+     "ETA: <b>"+offer.etaMin+" min</b> · Action: <b>cross-store-order</b> (consent_required)");
+ $("consentYes").textContent=t("consentYes");
+ $("consentNo").textContent=t("consentNo");
+ $("consentOverlay").classList.add("show");
+}
+function hideConsent(){$("consentOverlay").classList.remove("show");}
+$("consentYes").onclick=function(){hideConsent();send(lang==="ar"?"أوافق على التنفيذ عند الشريك":"approve partner");};
+$("consentNo").onclick=function(){hideConsent();send(lang==="ar"?"أرفض عرض الشريك":"decline partner");};
+$("consentOverlay").addEventListener("click",function(e){if(e.target===this)hideConsent();});
+
+/* ---- chat ---- */
 function addMsg(text,me,who){
  var d=document.createElement("div");d.className="msg "+(me?"me":"bot");
  d.innerHTML=(who?'<div class="who">'+esc(who)+'</div>':"")+esc(text);
  $("msgs").appendChild(d);$("msgs").scrollTop=$("msgs").scrollHeight;
 }
 function refresh(route){
+ lastRoute=route;
  drawMap(route);renderBranches(route);renderDecision(route);renderCart(route);
  $("mOrders").textContent=stats.msgs;$("mReroute").textContent=stats.reroute;
- $("mRefused").textContent=stats.refused;
+ $("mCross").textContent=stats.cross;
  $("mEta").textContent=route&&!route.blocked&&route.best.etaMin?route.best.etaMin:"—";
 }
 function send(text){
  if(!text.trim())return;
- addMsg(text,true,"أنت");stats.msgs++;
+ addMsg(text,true,t("you"));stats.msgs++;
  var out=A.handle(session,text);
  if(out.route&&out.route.rerouted)stats.reroute++;
- if(out.refused)stats.refused++;
+ if(out.negotiation)stats.cross++;
  lightAgents(out.agents);
  out.replies.forEach(function(r,i){
-   setTimeout(function(){addMsg(r,false,"شبكة الوكلاء · "+out.agents.join(" ← "));},350+i*450);
+   setTimeout(function(){addMsg(r,false,t("network")+" · "+out.agents.join(" ← "));},350+i*450);
  });
  refresh(out.route||A.route(session.cart,session.district));
+ if(out.negotiation){
+   renderNegotiation(out.negotiation);
+   if(out.negotiation.offer){
+     /* show the consent window after the negotiation steps have played */
+     setTimeout(function(){if(session.pendingConsent)showConsent(out.negotiation.offer);},
+       600+out.negotiation.steps.length*450);
+   }
+ }
 }
-
-var EXAMPLES=["٢ حليب وبيض وخبز، حي الثقبة","عسل وحليب، حي الثقبة","عسل وبيض، حي الثقبة",
+var EXAMPLES=["٢ حليب وبيض وخبز، حي الثقبة","عسل وبيض، حي الثقبة","عسل وحليب، حي الثقبة",
  "two coffee and dates, Jubail","أبغى سوشي","أكد"];
-$("chips").innerHTML=EXAMPLES.map(function(e){return '<button class="chip">'+esc(e)+'</button>';}).join("");
-$("chips").querySelectorAll(".chip").forEach(function(c){c.onclick=function(){send(c.textContent);};});
-$("composer").onsubmit=function(e){e.preventDefault();var v=$("input").value;$("input").value="";send(v);};
-$("confirmBtn").onclick=function(){send("أكد");};
-$("humanBtn").onclick=function(){send("أبغى موظف");};
-$("resetBtn").onclick=function(){session=A.createSession();$("msgs").innerHTML="";boot();};
-
-function boot(){
- renderCatalog();refresh(null);lightAgents(["reception"]);
- addMsg("أهلًا! أنا شبكة وكلاء المتجر — خمسة وكلاء يشتغلون معًا في متصفحك. قل طلبك وحيّك، مثل: «٢ حليب وبيض، حي الثقبة»، وشوف التوجيه يتحرك على الخريطة.",false,"وكيل الاستقبال");
+function renderChips(){
+ $("chips").innerHTML=EXAMPLES.map(function(e){return '<button class="chip" type="button">'+esc(e)+'</button>';}).join("");
+ $("chips").querySelectorAll(".chip").forEach(function(c){c.onclick=function(){send(c.textContent);};});
 }
-boot();
+$("composer").onsubmit=function(e){e.preventDefault();var v=$("input").value;$("input").value="";send(v);};
+$("confirmBtn").onclick=function(){send(lang==="ar"?"أكد":"confirm");};
+$("humanBtn").onclick=function(){send(lang==="ar"?"أبغى موظف":"human please");};
+$("resetBtn").onclick=function(){
+ var partner=session.partner; session=A.createSession(); session.partner=partner;
+ $("msgs").innerHTML="";renderNegotiation(null);boot(false);
+};
+
+/* ---- import another store's network ---- */
+$("importBtn").onclick=function(){
+ var url=$("importUrl").value.trim(), st=$("importStatus");
+ if(!url){st.innerHTML='<span class="warn">'+(lang==="ar"?"الصق رابطًا أولًا.":"Paste a URL first.")+'</span>';return;}
+ st.textContent=lang==="ar"?"جارٍ الجلب والتحقق…":"Fetching and validating…";
+ fetch(url).then(function(r){
+   if(!r.ok)throw new Error("HTTP "+r.status);
+   return r.json();
+ }).then(function(json){
+   var res=A.importPartnerNetwork(json);
+   if(res.error){
+     st.innerHTML='<span class="bad">✋ '+(lang==="ar"?"الملف لا يصلح للتفاوض: ":"Not negotiable: ")+
+       esc(res.detail||res.error)+'</span>';
+     return;
+   }
+   session.partner=res.partner;
+   st.innerHTML='<span class="ok">✅ '+(lang==="ar"
+     ?"تم الاستيراد: «"+esc(res.partner.nameAr)+"» ("+res.partner.branches.length+" فروع، وكلاء: "+esc(res.partner.agents.join(", ")||"غير معلنة")+"). جرّب الآن «عسل وبيض، حي الثقبة» ليفاوضه الوكيل."
+     :"Imported: "+esc(res.partner.nameEn)+" ("+res.partner.branches.length+" branches, agents: "+esc(res.partner.agents.join(", ")||"undeclared")+"). Now try “honey and eggs, Al Thuqbah” to negotiate with it.")+'</span>';
+   refresh(lastRoute);
+ }).catch(function(err){
+   st.innerHTML='<span class="bad">✋ '+(lang==="ar"
+     ?"تعذّر الجلب ("+esc(err.message)+"). غالبًا الموقع الآخر يمنع الجلب من المتصفح (CORS) أو الرابط غير صحيح — لن نتظاهر بأن الاستيراد نجح. الشريك الافتراضي ما زال يعمل."
+     :"Fetch failed ("+esc(err.message)+"). The other site likely blocks browser fetches (CORS) or the URL is wrong — we won't pretend the import worked. The default partner still works.")+'</span>';
+ });
+};
+
+/* ---- BYO key: localStorage only, never sent ---- */
+var BYO="osa-byo-llm-key";
+function byoStatus(){
+ var has=false; try{has=!!localStorage.getItem(BYO);}catch(e){}
+ $("byoStatus").innerHTML=has
+  ?'<span class="ok">✅ '+(lang==="ar"?"مفتاح محفوظ في متصفحك فقط. الوكلاء الأساسيون يعملون بدونه، ولا يُرسل لأي خادم من هذه الصفحة.":"A key is stored in your browser only. Core agents work without it, and this page never sends it anywhere.")+'</span>'
+  :'<span class="warn">'+(lang==="ar"?"لا مفتاح محفوظ — النظام يعمل كاملًا بدونه.":"No key stored — the system runs fully without one.")+'</span>';
+}
+$("byoSave").onclick=function(){
+ var v=$("byoKey").value.trim(); if(!v)return;
+ try{localStorage.setItem(BYO,v);}catch(e){}
+ $("byoKey").value=""; byoStatus();
+};
+$("byoClear").onclick=function(){try{localStorage.removeItem(BYO);}catch(e){} byoStatus();};
+
+/* ---- impact simulation ---- */
+function countUp(el,target,decimals,suffix){
+ var start=null;
+ function frame(ts){
+   if(!start)start=ts;
+   var p=Math.min(1,(ts-start)/1300), eased=1-Math.pow(1-p,3);
+   el.textContent=(target*eased).toFixed(decimals)+(suffix||"");
+   if(p<1)requestAnimationFrame(frame);
+ }
+ requestAnimationFrame(frame);
+}
+$("simBtn").onclick=function(){
+ var seed=Math.floor(Math.random()*100000);
+ var r=A.simulate(100,seed,session.partner);
+ var a=r.assumptions, ar=lang==="ar";
+ var stat=function(id,label,color){
+   return '<div class="simstat"><div class="n" id="'+id+'" style="color:'+color+'">0</div><div class="l">'+label+'</div></div>';};
+ $("simOut").innerHTML=
+  '<div class="simgrid">'+
+   stat("simSaved",ar?"دقيقة موظف موفّرة / ١٠٠ طلب":"staff minutes saved / 100 orders","var(--green)")+
+   stat("simReroute",ar?"إعادة توجيه تلقائية مفسّرة":"automatic explained reroutes","var(--gold)")+
+   stat("simPartner",ar?"طلب أنقذه التفاوض مع الشريك":"orders rescued by partner negotiation","var(--pink)")+
+   stat("simBlocked",ar?"طلب محظور بصدق (لا تغطية عند أحد)":"honestly blocked (nobody covers it)","var(--red)")+
+  '</div>'+
+  '<div class="bars">'+
+   '<div class="bar-row"><span>'+(ar?"يدوي عبر واتساب":"Manual WhatsApp")+'</span>'+
+     '<div class="bar-track"><div class="bar-fill manual" id="barManual"></div></div>'+
+     '<b>'+r.manualMinutes+' '+(ar?"دقيقة":"min")+' · '+A.money(r.manualCostSAR)+' '+t("sar")+'</b></div>'+
+   '<div class="bar-row"><span>'+(ar?"شبكة الوكلاء":"Agent network")+'</span>'+
+     '<div class="bar-track"><div class="bar-fill agents" id="barAgents"></div></div>'+
+     '<b>'+r.agentMinutes+' '+(ar?"دقيقة":"min")+' · '+A.money(r.agentCostSAR)+' '+t("sar")+'</b></div>'+
+  '</div>'+
+  '<p class="status">'+(ar
+    ?"اكتمل <b>"+r.completedByAgents+"</b> من ١٠٠ طلب عند الوكلاء ("+r.direct+" مباشر، "+r.rerouted+" أعيد توجيهه، "+r.partnerRescued+" عند الشريك بعد موافقة)، ووفّرت المحاكاة <b>"+A.money(r.costSavedSAR)+" ر.س</b> تكلفة موظفين. قيمة الطلبات الممررة على المحرك: "+A.money(r.ordersValueSAR)+" ر.س."
+    :"Agents completed <b>"+r.completedByAgents+"</b> of 100 orders ("+r.direct+" direct, "+r.rerouted+" rerouted, "+r.partnerRescued+" via partner after consent), saving <b>"+A.money(r.costSavedSAR)+" SAR</b> of staff cost in this simulation. Order value passed through the engine: "+A.money(r.ordersValueSAR)+" SAR.")+'</p>'+
+  (r.examples.length?'<p class="status">'+(ar?"أمثلة من نفس التشغيل: ":"Examples from this run: ")+
+    r.examples.slice(0,3).map(function(e){return esc(e.items)+" ("+esc(e.district)+")";}).join(" · ")+'</p>':"")+
+  '<div class="assump">'+(ar
+    ?"⚠️ محاكاة ببذرة عشوائية "+seed+" — ليست نتائج عملاء. الافتراضات المعلنة: يدوي "+a.manualBaseMin+" دقائق محادثة/طلب، +"+a.manualRerouteExtraMin+" عند إعادة التوجيه يدويًا، +"+a.manualBlockedExtraMin+" عند تعذر التغطية؛ الوكلاء "+a.agentStaffMinPerOrder+" دقيقة إشراف/طلب؛ تكلفة الموظف "+a.staffCostPerMinSAR+" ر.س/دقيقة. أعداد التوجيه والحظر والإنقاذ محسوبة من محرك التوجيه والتفاوض نفسه على سلال مولّدة بأوزان واقعية."
+    :"⚠️ Simulation, random seed "+seed+" — not customer results. Stated assumptions: manual "+a.manualBaseMin+" chat min/order, +"+a.manualRerouteExtraMin+" for manual rerouting, +"+a.manualBlockedExtraMin+" when uncovered; agents "+a.agentStaffMinPerOrder+" supervision min/order; staff cost "+a.staffCostPerMinSAR+" SAR/min. Routing/blocking/rescue counts are computed by the actual routing + negotiation engine on realistically weighted carts.")+'</div>';
+ countUp($("simSaved"),r.minutesSaved,0);
+ countUp($("simReroute"),r.rerouted,0);
+ countUp($("simPartner"),r.partnerRescued,0);
+ countUp($("simBlocked"),r.blockedHonest,0);
+ requestAnimationFrame(function(){
+   $("barManual").style.width="100%";
+   $("barAgents").style.width=Math.max(2,r.agentMinutes/r.manualMinutes*100)+"%";
+ });
+};
+
+/* ---- language ---- */
+function applyLang(){
+ document.documentElement.lang=lang;
+ document.documentElement.dir=lang==="ar"?"rtl":"ltr";
+ document.querySelectorAll("[data-i18n]").forEach(function(el){el.textContent=t(el.dataset.i18n);});
+ $("langBtn").textContent=lang==="ar"?"English":"العربية";
+ $("netHint").innerHTML=lang==="ar"
+  ?'كل رسالة تمر على الوكلاء، واللي اشتغل منها يضيء. الشبكة معلنة في <a href="agent-network.json?v=2.0.0">agent-network.json</a> وإجراءاتها في <a href="actions.json?v=2.0.0">actions.json</a>، وتعمل كلها في متصفحك.'
+  :'Each message passes through the agents; the ones that worked light up. The network is declared in <a href="agent-network.json?v=2.0.0">agent-network.json</a>, its actions in <a href="actions.json?v=2.0.0">actions.json</a>, and it all runs in your browser.';
+ $("input").placeholder=lang==="ar"?"٢ حليب وبيض وخبز، حي الثقبة":"honey and eggs, Al Thuqbah";
+ $("confirmBtn").textContent=t("confirm");
+ $("humanBtn").textContent=t("human");
+ $("resetBtn").textContent=t("reset");
+ $("footer").innerHTML=lang==="ar"
+  ?"Open Store Agent v2.0 — شبكة وكلاء معلنة تعمل بلا خادم، وتتفاوض مع شبكات متاجر أخرى بموافقة صريحة قبل أي تنفيذ خارجي.<br>بيانات الكتالوج والفروع والشريك تجريبية لإثبات تدفق الوكلاء، ولا تُدّعى نتائج عملاء أو إيرادات. الأخ الإنتاجي: <a href='https://msarpro.com'>msarpro.com</a>"
+  :"Open Store Agent v2.0 — a declared agent network running with zero servers, negotiating with other stores' networks under explicit consent before any external execution.<br>Catalog, branch and partner data are demo data proving the agent flow; no customer or revenue claims. Production sibling: <a href='https://msarpro.com'>msarpro.com</a>";
+ renderAgents();renderCatalog();renderChips();byoStatus();
+ refresh(lastRoute||A.route(session.cart,session.district));
+ if(lastNegotiation)renderNegotiation(lastNegotiation);
+}
+$("langBtn").onclick=function(){lang=lang==="ar"?"en":"ar";applyLang();};
+
+function boot(greet){
+ applyLang();lightAgents(["reception"]);
+ if(greet!==false)addMsg(t("greeting"),false,lang==="ar"?"وكيل الاستقبال":"Reception agent");
+}
+boot(true);
 })();
 </script>
 </body>

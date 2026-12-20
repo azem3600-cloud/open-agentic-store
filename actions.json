@@ -1,0 +1,68 @@
+{
+  "name": "open-store-agent",
+  "version": "2.0.0",
+  "description": "Declared actions for the Open Store Agent network. Any agent (ours, a partner store's, or a visiting agent) can read this file to learn what this site can do, what inputs each action takes, and which actions are irreversible and therefore require explicit human consent before execution.",
+  "network": "agent-network.json",
+  "runtime": "agent-runtime.js",
+  "consent_policy": {
+    "rule": "An action with consent_required=true must never execute on another store's network, or commit money/stock, without an explicit consent step shown to the human (what will happen, where, total price, ETA) and an affirmative approval. A generic 'confirm' for a local order is NOT consent for a cross-store order.",
+    "decline": "Declining or ignoring the consent window executes nothing."
+  },
+  "actions": [
+    {
+      "id": "order",
+      "title": "Place an order on this store",
+      "agent": "delivery",
+      "consent_required": false,
+      "irreversible": false,
+      "description": "Confirm the current cart on this store's own branches. Blocked honestly when no single branch covers the full cart.",
+      "inputs": { "cart": "[{id, qty}]", "district": "string" },
+      "outputs": { "orderNo": "OSA-####", "branch": "string", "feeSAR": "number", "etaMin": "number" },
+      "example_prompts": ["٢ حليب وبيض وخبز، حي الثقبة", "أكد", "confirm"]
+    },
+    {
+      "id": "quote",
+      "title": "Quote routing, fee and ETA without ordering",
+      "agent": "branch-router",
+      "consent_required": false,
+      "irreversible": false,
+      "description": "Explain which branch would serve a cart and why (including explained reroutes when the nearest branch lacks stock). Read-only.",
+      "inputs": { "cart": "[{id, qty}]", "district": "string" },
+      "outputs": { "branch": "string", "distanceKm": "number", "feeSAR": "number", "etaMin": "number", "rerouted": "boolean", "blocked": "boolean" },
+      "example_prompts": ["عسل وحليب، حي الثقبة", "two coffee and dates, Jubail"]
+    },
+    {
+      "id": "handoff",
+      "title": "Hand off to a human with cart summary",
+      "agent": "delivery",
+      "consent_required": false,
+      "irreversible": false,
+      "description": "Transfer the conversation to a human staff member, carrying the cart summary so the customer never repeats themselves.",
+      "inputs": { "cart": "[{id, qty}]" },
+      "outputs": { "handoff": true, "summary": "string" },
+      "example_prompts": ["أبغى موظف", "human please"]
+    },
+    {
+      "id": "cross-store-quote",
+      "title": "Negotiate a quote with a partner store's agent network",
+      "agent": "branch-router",
+      "consent_required": false,
+      "irreversible": false,
+      "description": "When no branch of this store covers the cart, our router asks a partner store's declared agent network (its agent-network.json / partner-network.json) whether it can cover the full cart, and at what price and ETA. Inquiry only — places nothing.",
+      "inputs": { "cart": "[{id, qty}]", "district": "string", "partnerNetworkUrl": "string (optional)" },
+      "outputs": { "offer": "{branch, subtotal, fee, total, etaMin, priceDeltaVsOurs} | null", "negotiationSteps": "[{from, to, action}]" },
+      "example_prompts": ["عسل وبيض، حي الثقبة"]
+    },
+    {
+      "id": "cross-store-order",
+      "title": "Place the order on the partner store",
+      "agent": "branch-router",
+      "consent_required": true,
+      "irreversible": true,
+      "description": "Execute the negotiated offer on ANOTHER store's network. This commits stock and money outside this site, so it only runs after the human explicitly approves the consent window showing partner name, branch, total and ETA. Without consent the runtime returns {ok:false, error:'consent-required'}.",
+      "inputs": { "offer": "from cross-store-quote", "consent": "true (explicit human approval)" },
+      "outputs": { "orderNo": "XSA-####", "partner": "string", "totalSAR": "number", "etaMin": "number" },
+      "example_prompts": ["أوافق", "approve partner"]
+    }
+  ]
+}
