@@ -1,6 +1,6 @@
 {
   "name": "open-store-agent",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "nameAr": "وكيل متجر مفتوح",
   "nameEn": "Open Store Agent",
   "description": "Open agentic website for a multi-branch store. Five cooperating agents run entirely in the browser: Arabic/English orders matched against the real catalog only, routed to the nearest branch stocking the full cart with explained reroutes, honest blocking, cross-store negotiation with partner agent networks, and a consent window before any irreversible order on another store. Zero servers, zero API keys.",

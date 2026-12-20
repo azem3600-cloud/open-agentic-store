@@ -1,4 +1,4 @@
-# وكيل متجر مفتوح — Open Store Agent v2.0
+# وكيل متجر مفتوح — Open Store Agent v3.0
 
 A multi-branch store website that **is itself a network of five agents** —
 and in v2 it **interoperates with other stores' agent networks**: when its

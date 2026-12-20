@@ -16,7 +16,7 @@ check("agents lit", ["reception","catalog","cart","branch-router"].every(a => r.
 check("total 37.00", A.cartTotals(s.cart).subtotal === 37);
 // Confirm
 r = A.handle(s, "أكد");
-check("order confirmed with number", s.confirmed && /^OSA-\d+$/.test(s.orderNo), s.orderNo);
+check("order confirmed with number", s.confirmed && /^MSR-\d+$/.test(s.orderNo), s.orderNo);
 check("delivery agent ran", r.agents.includes("delivery"));
 // English word quantities
 s = A.createSession(); r = A.handle(s, "two coffee and dates, Jubail");
@@ -129,7 +129,7 @@ check("v2 sim cost from stated assumptions",
 check("v2 sim has reroutes and honest blocks/rescues", sim.rerouted > 0 && (sim.partnerRescued + sim.blockedHonest) > 0);
 check("v2 sim completed = direct+rerouted+rescued",
   sim.completedByAgents === sim.direct + sim.rerouted + sim.partnerRescued);
-check("v2 version is 2.0.0", A.VERSION === "2.0.0" && ownDoc.version === "2.0.0" && actions.version === "2.0.0");
+check("v2 version is 3.0.0", A.VERSION === "3.0.0" && ownDoc.version === "3.0.0" && actions.version === "3.0.0");
 
 console.log("\n" + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

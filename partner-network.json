@@ -1,6 +1,6 @@
 {
   "name": "wadi-foods-partner",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "nameAr": "متجر وادي الأغذية (شريك)",
   "nameEn": "Wadi Foods (partner store)",
   "description": "A second, independent store whose declared agent network interoperates with Open Store Agent. When the home store cannot cover a cart, its branch-router negotiates with this network (cross-store-quote) and may only place the order (cross-store-order) after explicit human consent. Prices and stock below are this partner's own declared data — the home store never invents them.",

@@ -1,6 +1,6 @@
 {
   "name": "open-store-agent",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Declared actions for the Open Store Agent network. Any agent (ours, a partner store's, or a visiting agent) can read this file to learn what this site can do, what inputs each action takes, and which actions are irreversible and therefore require explicit human consent before execution.",
   "network": "agent-network.json",
   "runtime": "agent-runtime.js",

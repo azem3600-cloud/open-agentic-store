@@ -1,4 +1,4 @@
-/* Open Store Agent — agent network runtime v2.0.0 — interop + consent + simulation
+/* Open Store Agent — agent network runtime v3.0.0 — interop + consent + simulation
    Five cooperating agents, zero dependencies, runs in browser or Node.
    reception → catalog → cart → branch-router → delivery
    Every claim is grounded in catalog/stock data: unknown items are refused,
@@ -103,106 +103,288 @@
     return {subtotal:subtotal,count:count};
   }
 
+  /* v3: intent-first Saudi-natural conversation. Questions never mutate
+     the cart; removal decrements; "ابغى اطلب" opens ordering, it does
+     not confirm. Replies vary and acknowledge context like a person. */
+  var DUAL = {"بيضتين":"eggs","دجاجتين":"chicken","حليبين":"milk","خبزتين":"bread","تمرتين":"dates"};
+  function pick(arr,seed){return arr[Math.abs(seed)%arr.length];}
+  function parseOrder3(text){
+    var t=" "+norm(text)+" ", found=[];
+    Object.keys(DUAL).forEach(function(w){if(t.indexOf(norm(w))>=0&&!found.some(function(f){return f.id===DUAL[w];}))found.push({id:DUAL[w],qty:2});});
+    CATALOG.forEach(function(it){
+      if(found.some(function(f){return f.id===it.id;}))return;
+      it.keys.forEach(function(k){
+        if(found.some(function(f){return f.id===it.id;}))return;
+        var idx=t.indexOf(norm(k)); if(idx<0)return;
+        var before=t.slice(Math.max(0,idx-26),idx), qty=1, m; var cut=Math.max(before.lastIndexOf(" و"),before.lastIndexOf("،"),before.lastIndexOf(",")); if(cut>=0)before=before.slice(cut+1);
+        if((m=before.match(/(\d+)\s*(كرتون|كراتين|حبه|حبة|كيس|اكياس|علب|علبه|طبق|قاروره|برطمان)?\s*$/)))qty=parseInt(m[1],10);
+        else{var words=before.trim().split(/\s+/).filter(Boolean);
+          for(var i=words.length-1;i>=Math.max(0,words.length-3);i--){
+            if(NUM_AR[words[i]]){qty=NUM_AR[words[i]];break;}
+            if(NUM_EN[words[i]]){qty=NUM_EN[words[i]];break;}}}
+        found.push({id:it.id,qty:Math.max(1,Math.min(99,qty))});
+      });
+    });
+    var district=null;
+    DISTRICTS.forEach(function(d){if(t.indexOf(norm(d))>=0&&!district)district=d;});
+    return {items:found,district:district};
+  }
+  function cartLine(session,id){return session.cart.filter(function(l){return l.id===id;})[0];}
+  function summaryAr(session){
+    if(!session.cart.length)return "سلتك فاضية الحين";
+    return session.cart.map(function(l){return l.qty+"× "+itemById(l.id).ar;}).join("، ");
+  }
+  function routeNote(session,lang){
+    var r=route(session.cart,session.district);
+    if(!r||!session.cart.length)return {r:r,note:null,negotiation:null};
+    if(r.blocked){
+      var miss=r.best.coverage.missing.map(function(m){return itemById(m.id).ar;}).join(" و");
+      var neg=negotiateCrossStore(session.cart,session.district,session.partner);
+      if(neg.offer){session.pendingConsent=neg.offer;
+        return {r:r,negotiation:neg,note:lang==="ar"
+          ?"بس عندي مشكلة صغيرة: "+miss+" نافد عندنا بكل الفروع. سألت متجر وادي الأغذية الشريك، يقدر يجهز طلبك كامل بـ"+money(neg.offer.total)+" ريال"+(neg.offer.etaMin?" ويوصله خلال "+neg.offer.etaMin+" دقيقة تقريبًا":"")+". إذا يناسبك قل «أوافق» وأنفذه عندهم، وإذا لا عدّل السلة على راحتك."
+          :"One snag: "+miss+" is out of stock at all our branches. Partner Wadi Foods can cover the full order for "+money(neg.offer.total)+" SAR"+(neg.offer.etaMin?", ETA ~"+neg.offer.etaMin+" min":"")+". Say \"approve\" and I'll place it there, or adjust the cart."};}
+      return {r:r,negotiation:neg,note:lang==="ar"
+        ?"للأسف "+miss+" نافد عندنا وعند الشريك بعد، ما أبغى أقسّم طلبك بدون ما تدري. تشيله ونكمل بالباقي؟"
+        :"Sorry, "+miss+" is out everywhere including the partner. I won't split your order silently — remove it and continue with the rest?"};
+    }
+    if(!session.district)return {r:r,negotiation:null,note:lang==="ar"?"أنت بأي حي؟ عشان أطلّع الطلب من أقرب فرع.":"Which district are you in, so it ships from the nearest branch?"};
+    if(r.rerouted){
+      var why=r.nearest.coverage.missing.map(function(m){return itemById(m.id).ar;}).join(" و");
+      return {r:r,negotiation:null,note:lang==="ar"
+        ?"طلّعت طلبك من "+r.best.branch.ar+" بدل "+r.nearest.branch.ar+" الأقرب لك، لأن "+why+" نافد عنده. يوصل خلال "+r.best.etaMin+" دقيقة تقريبًا ورسوم التوصيل "+r.best.fee+" ريال. إذا تمام قل «أكد»."
+        :"Shipping from "+r.best.branch.en+" instead of nearer "+r.nearest.branch.en+" — it's out of "+why+". ETA ~"+r.best.etaMin+" min, fee "+r.best.fee+" SAR. Say \"confirm\" if that works."};
+    }
+    return {r:r,negotiation:null,note:lang==="ar"
+      ?"طلبك يطلع من "+r.best.branch.ar+"، يوصل خلال "+r.best.etaMin+" دقيقة تقريبًا والتوصيل "+r.best.fee+" ريال. إذا تمام قل «أكد»."
+      :"Ships from "+r.best.branch.en+", ETA ~"+r.best.etaMin+" min, fee "+r.best.fee+" SAR. Say \"confirm\" to place it."};
+  }
+
   function handle(session,text){
     var lang=detectLang(text); session.lang=lang;
     var t=norm(text), agents=["reception"], replies=[];
+    session.turns=(session.turns||0)+1;
     function say(ar,en){replies.push(lang==="ar"?ar:en);}
+    var parsed=parseOrder3(text);
+    var hasItems=parsed.items.length>0;
+    if(parsed.district&&parsed.district!==session.district){
+      session.district=parsed.district; session._districtChanged=true;
+    } else session._districtChanged=false;
 
-    /* Cross-store execution is irreversible on ANOTHER store's network:
-       it only runs after explicit consent. "confirm" alone never triggers it. */
+    /* consent gate first */
     if(/اوافق|موافق على|نفذ عند الشريك|approve partner|consent|execute partner/.test(t)){
       agents.push("branch-router","delivery");
       var ex=executeCrossStore(session,{consent:true});
-      if(ex.ok){
-        say("بموافقتك الصريحة نُفّذ الطلب عند المتجر الشريك "+ex.order.partnerNameAr+" — رقم الطلب "+ex.order.orderNo+"، الإجمالي "+money(ex.order.total)+" ر.س، التوصيل "+ex.order.etaMin+" دقيقة تقريبًا.",
-            "With your explicit consent, the order was placed on the partner store "+ex.order.partnerNameEn+" — order "+ex.order.orderNo+", total "+money(ex.order.total)+" SAR, ETA ~"+ex.order.etaMin+" min.");
-      }else{
-        say("ما فيه عرض شريك بانتظار موافقتك حاليًا.","There is no partner offer waiting for your consent right now.");
-      }
+      if(ex.ok)say("تم، نفّذته عند وادي الأغذية بموافقتك. رقم الطلب "+ex.order.orderNo+" والإجمالي "+money(ex.order.total)+" ريال"+(ex.order.etaMin?"، يوصل خلال "+ex.order.etaMin+" دقيقة تقريبًا":"")+". بالعافية مقدمًا.",
+        "Done — placed at Wadi Foods with your consent. Order "+ex.order.orderNo+", total "+money(ex.order.total)+" SAR"+(ex.order.etaMin?", ETA ~"+ex.order.etaMin+" min":"")+".");
+      else say("ما عندي عرض شريك جاهز للتنفيذ الحين. تبغى نبدأ طلب جديد؟","No partner offer is waiting right now. Shall we start a new order?");
       return finish(session,agents,replies,{crossStore:ex});
     }
-    if(session.pendingConsent&&/ارفض|الغاء|الغ|decline|cancel partner/.test(t)){
-      agents.push("branch-router");
-      session.pendingConsent=null;
-      say("تمام، ألغيت عرض المتجر الشريك. ما نُفّذ أي طلب خارجي.","Done — partner offer cancelled. No external order was placed.");
+    if(session.pendingConsent&&/^(لا|ارفض|الغ|ما ابغى|decline|cancel)/.test(t.trim())){
+      agents.push("branch-router"); session.pendingConsent=null;
+      say("تمام، لغيت عرض الشريك وما تنفّذ شي. تبغى نشيل النافد ونكمل من فروعنا؟","Cancelled — nothing was placed. Remove the out-of-stock item and continue with our branches?");
       return finish(session,agents,replies,{consentDeclined:true});
     }
-    if(/موظف|انسان|بشري|human|support/.test(t)){
+    /* human handoff */
+    if(/موظف|انسان|بشري|اكلم احد|human|support|agent please/.test(t)){
       agents.push("delivery");
-      var tot=cartTotals(session.cart);
-      say("حوّلتك لموظف بشري مع ملخص سلتك ("+tot.count+" منتج، "+money(tot.subtotal)+" ر.س). بيرد عليك خلال دقائق.",
-          "Handed you to a human with your cart summary ("+tot.count+" items, "+money(tot.subtotal)+" SAR). Reply within minutes.");
+      var tot0=cartTotals(session.cart);
+      say("أبشر، حوّلتك لموظف بشري من فريقنا ومعه ملخص طلبك ("+summaryAr(session)+"، "+money(tot0.subtotal)+" ريال). بيرد عليك خلال دقائق، وأنا موجود لو احتجتني.",
+        "Handed you to my human colleague with your order summary ("+tot0.count+" items, "+money(tot0.subtotal)+" SAR). Reply within minutes.");
       return finish(session,agents,replies,{handoff:true});
     }
-    if(/اكد|تاكيد|confirm|اطلب|checkout/.test(t)){
-      agents.push("branch-router","delivery");
-      var r=route(session.cart,session.district);
-      if(!session.cart.length){say("سلتك فاضية — قل لي وش تحتاج أولًا.","Your cart is empty — tell me what you need first.");}
-      else if(r.blocked){
-        var neg=negotiateCrossStore(session.cart,session.district,session.partner);
-        if(neg.offer){session.pendingConsent=neg.offer;
-          say("ما أقدر أكّد من فروعنا، لكن وكيل التوجيه فاوض شبكة المتجر الشريك "+neg.offer.partnerNameAr+": يقدر يغطي سلتك كاملة بإجمالي "+money(neg.offer.total)+" ر.س وتوصيل "+neg.offer.etaMin+" دقيقة. هذا طلب على متجر آخر ولا يُنفّذ إلا بموافقتك الصريحة — اضغط «أوافق» أو قلها.",
-              "I can't confirm from our branches, but the router negotiated with partner store "+neg.offer.partnerNameEn+": full cart covered, total "+money(neg.offer.total)+" SAR, ETA "+neg.offer.etaMin+" min. This places an order on another store and only runs with your explicit consent — press Approve or say it.");
-        }else{say("ما أقدر أكّد: ما فيه فرع عندنا ولا عند الشريك يغطي سلتك كاملة. عدّل السلة أو قسّم الطلب.","I can't confirm: neither our branches nor the partner cover your full cart. Adjust it or split the order.");}
-        return finish(session,agents,replies,{route:r,negotiation:neg});
-      }
-      else{
-        session.confirmed=true;
-        session.orderNo="OSA-"+Math.floor(1000+Math.random()*9000);
-        say("تم تأكيد طلبك "+session.orderNo+" من "+r.best.branch.ar+" — التوصيل "+(r.best.etaMin?r.best.etaMin+" دقيقة تقريبًا":"قريبًا")+"، الرسوم "+(r.best.fee!=null?r.best.fee+" ر.س":"تُحسب عند التأكيد")+".",
-            "Order "+session.orderNo+" confirmed from "+r.best.branch.en+" — ETA "+(r.best.etaMin?r.best.etaMin+" min":"soon")+", fee "+(r.best.fee!=null?r.best.fee+" SAR":"calculated on confirmation")+".");
-      }
-      return finish(session,agents,replies,{route:r});
+    /* greetings / small talk — only when no order content */
+    if(!hasItems&&/^(السلام عليكم|وعليكم|هلا|مرحبا|صباح|مساء|اهلا|هاي|hello|hi\b|hey)/.test(t.trim())){
+      say(pick(["وعليكم السلام ورحمة الله، حياك. وش أقدر أخدمك فيه اليوم؟","هلا وغلا، نورت. تبغى تطلب شي معين ولا أعرض لك المتوفر؟","حياك الله، أنا معك. قل لي وش تحتاج وأجهزه لك من أقرب فرع."],session.turns),
+          "Hello and welcome. What can I get for you today?");
+      return finish(session,agents,replies,{intent:"greeting"});
     }
-    if(/سوشي|sushi|بيتزا|pizza|برجر|burger/.test(t)){
+    if(!hasItems&&/كيفك|كيف حالك|شلونك|how are you/.test(t)){
+      say("بخير الحمد لله، جاهز أخدمك. وش طلبك اليوم؟","Doing great, ready to help. What's your order today?");
+      return finish(session,agents,replies,{intent:"smalltalk"});
+    }
+    if(!hasItems&&/شكرا|يعطيك العافيه|تسلم|thank/.test(t)){
+      say(session.confirmed?"العفو، بالعافية. إذا احتجت شي ثاني أنا هنا.":"العفو، هذا واجبي. إذا جاهز نكمل طلبك قل لي.",
+          "You're welcome. I'm here if you need anything else.");
+      return finish(session,agents,replies,{intent:"thanks"});
+    }
+    /* price question — answer, never add */
+    if(hasItems&&/كم سعر|بكم|كم ثمن|سعره|price|how much is/.test(t)){
       agents.push("catalog");
-      say("هذا المنتج مو موجود في كتالوجنا، وما أخترع منتجات أو أسعار. المتوفر: "+CATALOG.slice(0,6).map(function(i){return i.ar;}).join("، ")+"…",
-          "That item isn't in our catalog, and I don't invent items or prices. Available: "+CATALOG.slice(0,6).map(function(i){return i.en;}).join(", ")+"…");
-      return finish(session,agents,replies,{refused:true});
+      say(parsed.items.map(function(p){var it=itemById(p.id);
+        var avail=BRANCHES.filter(function(b){return (b.stock[it.id]||0)>0;}).map(function(b){return b.ar;});
+        return it.ar+" بـ"+money(it.price)+" ريال"+(avail.length?"، ومتوفر في "+avail.join(" و"):"، لكنه نافد عندنا حاليًا");}).join(". ")+". تبغى أضيفه لطلبك؟",
+        parsed.items.map(function(p){var it=itemById(p.id);return it.en+" is "+money(it.price)+" SAR";}).join(". ")+". Shall I add it?");
+      return finish(session,agents,replies,{intent:"price"});
     }
-
-    var parsed=parseOrder(text);
-    if(parsed.district)session.district=parsed.district;
-    if(parsed.items.length){
+    /* availability question — answer, never add */
+    if(hasItems&&/عندكم|متوفر|فيه |موجود|do you have|available/.test(t)&&!/ابغى|ابي|عطني|اريد|اطلب/.test(t)){
+      agents.push("catalog");
+      say(parsed.items.map(function(p){var it=itemById(p.id);
+        var avail=BRANCHES.filter(function(b){return (b.stock[it.id]||0)>0;});
+        return avail.length?("إيه، "+it.ar+" متوفر ("+money(it.price)+" ريال) في "+avail.map(function(b){return b.ar;}).join(" و"))
+                           :("للأسف "+it.ar+" نافد عندنا هالفترة، أقدر أرشح لك بديل أو أطلبه من الشريك إذا أكملت الطلب");}).join(". ")+".",
+        "Let me check stock for you — see the branch panel for live availability.");
+      return finish(session,agents,replies,{intent:"availability"});
+    }
+    /* catalog browse */
+    if(!hasItems&&/وش عندكم|ايش عندكم|المنتجات|الكتالوج|القائمه|menu|catalog|what do you have/.test(t)){
+      agents.push("catalog");
+      say("عندنا أساسيات البيت: "+CATALOG.map(function(i){return i.ar+" ("+money(i.price)+")";}).join("، ")+". قل لي وش تحتاج وأجهزه.",
+          "We stock household essentials: "+CATALOG.map(function(i){return i.en+" ("+money(i.price)+")";}).join(", ")+".");
+      return finish(session,agents,replies,{intent:"catalog"});
+    }
+    /* removal / decrement */
+    if(hasItems&&/شيل|احذف|الغ|نقص|قلل|remove|delete|take out/.test(t)){
       agents.push("catalog","cart");
+      var removed=[];
       parsed.items.forEach(function(p){
-        var line=session.cart.filter(function(l){return l.id===p.id;})[0];
+        var line=cartLine(session,p.id); if(!line)return;
+        if(/نقص|قلل/.test(t)){line.qty-=p.qty;removed.push(p.qty+"× "+itemById(p.id).ar);}
+        else{removed.push("كل "+itemById(p.id).ar);line.qty=0;}
+        if(line.qty<=0)session.cart=session.cart.filter(function(l){return l.id!==p.id;});
+      });
+      if(!removed.length)say("هذا أصلًا مو في سلتك، ما شلت شي. سلتك: "+summaryAr(session)+".","That wasn't in your cart. Current cart: "+summaryAr(session)+".");
+      else{
+        var rn=routeNote(session,lang);
+        say("شلت "+removed.join(" و")+". سلتك الحين: "+summaryAr(session)+"، المجموع "+money(cartTotals(session.cart).subtotal)+" ريال."+(rn.note?" "+rn.note:""),
+            "Removed. Cart total now "+money(cartTotals(session.cart).subtotal)+" SAR.");
+        return finish(session,agents,replies,{intent:"remove",route:rn.r,negotiation:rn.negotiation});
+      }
+      return finish(session,agents,replies,{intent:"remove"});
+    }
+    /* clear cart / changed mind */
+    if(/غيرت رايي|فضي السله|امسح السله|ابدأ من جديد|clear cart|start over/.test(t)){
+      agents.push("cart"); session.cart=[]; session.pendingConsent=null;
+      say("ولا يهمك، فضّيت السلة. نبدأ على نظافة، وش تحتاج؟","No problem, cart cleared. Fresh start — what do you need?");
+      return finish(session,agents,replies,{intent:"clear"});
+    }
+    /* discount objection */
+    if(!hasItems&&/غالي|خصم|تخفيض|كوبون|ارخص|discount|coupon|expensive/.test(t)){
+      agents.push("catalog");
+      var tot1=cartTotals(session.cart);
+      say(session.cart.length
+        ?"أفهمك. ما عندي كوبون شغال اليوم بصراحة، بس مجموعك "+money(tot1.subtotal)+" ريال والتوصيل يبدأ من 10. إذا تبغى نخفف السلة أشيل لك أغلى منتج ونحسبها من جديد."
+        :"أسعارنا ثابتة وما فيه كوبون شغال اليوم. جرّب تطلب الأساسيات أول، وإذا كبر الطلب أراجع لك الإجمالي قبل التأكيد.",
+        "Honestly, no active coupon today. I can trim the cart and recalculate if you'd like.");
+      return finish(session,agents,replies,{intent:"discount"});
+    }
+    /* delivery fee / ETA / coverage / hours / payment */
+    if(!hasItems&&/كم التوصيل|رسوم التوصيل|delivery fee/.test(t)){
+      agents.push("delivery");
+      var rf=route(session.cart,session.district);
+      say(rf&&rf.best.fee!=null?"توصيل طلبك "+rf.best.fee+" ريال من "+rf.best.branch.ar+".":"التوصيل 10 ريال داخل الحي، 18 ريال للمدينة المجاورة، و45 للبعيدة. قل لي حيّك وأحسبها لك بالضبط.",
+        "Delivery is 10 SAR in-district, 18 nearby city, 45 far. Tell me your district for an exact fee.");
+      return finish(session,agents,replies,{intent:"fee",route:rf});
+    }
+    if(!hasItems&&/متي يوصل|كم ياخذ|مدة التوصيل|when|eta|how long/.test(t)){
+      agents.push("delivery");
+      var re=route(session.cart,session.district);
+      say(session.confirmed?"طلبك "+session.orderNo+" قيد التجهيز، والمندوب يتحرك أول ما يجهز. أتابع لك حالته هنا."
+        :(re&&re.best.etaMin?"لو أكدت الحين يوصلك خلال "+re.best.etaMin+" دقيقة تقريبًا من "+re.best.branch.ar+".":"عادة 25–40 دقيقة داخل المدينة حسب الفرع والزحمة. أكد طلبك وأعطيك وقت أدق."),
+        "Usually 25–40 minutes in-city. Confirm and I'll give an exact ETA.");
+      return finish(session,agents,replies,{intent:"eta",route:re});
+    }
+    if(!hasItems&&/توصلوا|توصلون|تغطون|deliver to/.test(t)){
+      agents.push("delivery");
+      say("نوصل الثقبة والعقربية والخبر والدمام والجبيل من فروعنا الثلاثة، وكل طلب يطلع من أقرب فرع يغطيه كامل. أنت وين؟",
+        "We deliver across Al Thuqbah, Al Aqrabiyah, Khobar, Dammam and Jubail from three branches. Where are you?");
+      return finish(session,agents,replies,{intent:"coverage"});
+    }
+    if(!hasItems&&/فاتحين|ساعات|متى تقفلون|متى تفتحون|hours|open now/.test(t)){
+      say("فرع الثقبة فاتح 24 ساعة، الدمام من 6 الصباح لـ2 الفجر، والجبيل من 6 الصباح لنص الليل. طلبك يروح للفرع الفاتح اللي يغطيه.",
+        "Al Thuqbah is 24h, Dammam 6am–2am, Jubail 6am–midnight.");
+      return finish(session,agents,replies,{intent:"hours"});
+    }
+    if(!hasItems&&/دفع|كاش|شبكه|مدى|ابل باي|payment|cash|card/.test(t)){
+      say("الدفع عند الاستلام كاش أو شبكة، أو رابط دفع يوصلك واتساب قبل ما يتحرك المندوب. اللي يريحك.",
+        "Pay on delivery by cash or card, or via a payment link before dispatch.");
+      return finish(session,agents,replies,{intent:"payment"});
+    }
+    /* order status / total */
+    if(!hasItems&&/وين طلبي|وش صار|حالة الطلب|order status|where is my/.test(t)){
+      agents.push("delivery");
+      say(session.confirmed?"طلبك "+session.orderNo+" مؤكد وقيد التجهيز في الفرع. أول ما يطلع المندوب أبلغك هنا."
+        :(session.cart.length?"طلبك لسه ما تأكد، هو في السلة: "+summaryAr(session)+". قل «أكد» وأطلّعه لك.":"ما عندك طلب حاليًا. تبغى نبدأ واحد؟"),
+        session.confirmed?"Your order "+session.orderNo+" is confirmed and being prepared.":"No confirmed order yet.");
+      return finish(session,agents,replies,{intent:"status"});
+    }
+    if(!hasItems&&/كم المجموع|كم الحساب|الاجمالي|total/.test(t)){
+      agents.push("cart");
+      var rt2=route(session.cart,session.district);
+      say(session.cart.length?("مجموع المنتجات "+money(cartTotals(session.cart).subtotal)+" ريال"+(rt2&&rt2.best.fee!=null?"، والتوصيل "+rt2.best.fee+"، يعني الإجمالي "+money(cartTotals(session.cart).subtotal+rt2.best.fee)+" ريال":"")+".")
+        :"سلتك فاضية، ما فيه مبلغ بعد.",
+        "Cart subtotal is "+money(cartTotals(session.cart).subtotal)+" SAR.");
+      return finish(session,agents,replies,{intent:"total",route:rt2});
+    }
+    /* confirm — explicit only; "ابغى اطلب" is NOT a confirm */
+    if(/^(تمام )?(اكد|تاكيد|اكد الطلب|ثبت الطلب|نفذ الطلب|confirm|checkout|place order)/.test(t.trim())||/اكد الطلب|ثبت الطلب/.test(t)){
+      agents.push("branch-router","delivery");
+      if(!session.cart.length){say("سلتك فاضية، ما فيه شي أكده. قل لي وش تحتاج أول.","Your cart is empty — tell me what you need first.");return finish(session,agents,replies,{intent:"confirm-empty"});}
+      if(!session.district){say("قبل ما أكد، أنت بأي حي؟ عشان ما يطلع الطلب من فرع بعيد.","Before I confirm — which district are you in?");return finish(session,agents,replies,{intent:"confirm-need-district"});}
+      var rc=route(session.cart,session.district);
+      if(rc.blocked){
+        var rn2=routeNote(session,lang);
+        say(rn2.note,"That cart can't be confirmed from our branches yet.");
+        return finish(session,agents,replies,{intent:"confirm-blocked",route:rc,negotiation:rn2.negotiation});
+      }
+      session.confirmed=true;
+      session.orderNo="MSR-"+Math.floor(1000+Math.random()*9000);
+      session.lastOrder={orderNo:session.orderNo,items:session.cart.slice(),branch:rc.best.branch.ar,
+        total:cartTotals(session.cart).subtotal+rc.best.fee,etaMin:rc.best.etaMin,district:session.district};
+      say("تم، أكدت طلبك "+session.orderNo+" من "+rc.best.branch.ar+". الإجمالي "+money(session.lastOrder.total)+" ريال شامل التوصيل، ويوصلك خلال "+rc.best.etaMin+" دقيقة تقريبًا. الدفع عند الاستلام أو برابط. بالعافية.",
+        "Confirmed — order "+session.orderNo+" from "+rc.best.branch.en+", total "+money(session.lastOrder.total)+" SAR incl. delivery, ETA ~"+rc.best.etaMin+" min.");
+      return finish(session,agents,replies,{intent:"confirm",route:rc});
+    }
+    /* wants to order, no items yet */
+    if(!hasItems&&/ابغي اطلب|ابي اطلب|بطلب|ابغي طلب|order please|i want to order/.test(t)){
+      say("أبشر، أنا جاهز. قل لي وش تحتاج وبأي حي، وأنا أجهز الباقي. مثال: «حليبين وخبز، الثقبة».",
+        "Of course. Tell me what you need and your district, e.g. \"two milk and bread, Thuqbah\".");
+      return finish(session,agents,replies,{intent:"start-order"});
+    }
+    if(/نفس طلب|كرر الطلب|same order|reorder/.test(t)){
+      if(session.lastOrder){session.cart=session.lastOrder.items.map(function(l){return {id:l.id,qty:l.qty};});
+        var rn5=routeNote(session,lang);
+        say("أبشر، رجّعت لك نفس طلبك "+session.lastOrder.orderNo+": "+summaryAr(session)+". "+(rn5.note||""),"Restored your last order.");
+        return finish(session,agents.concat(["cart"]),replies,{intent:"reorder",route:rn5.r,negotiation:rn5.negotiation});}
+      say("ما عندي طلب سابق لك في هالجلسة. قل لي وش تحتاج وأجهزه.","No previous order in this session yet.");
+      return finish(session,agents,replies,{intent:"reorder-none"});
+    }
+    /* unknown product */
+    if(/سوشي|sushi|بيتزا|pizza|برجر|burger|شاورما/.test(t)){
+      agents.push("catalog");
+      say("هذا ما نوفره للأسف، إحنا متجر مواد غذائية. اللي عندنا: حليب وبيض وخبز وقهوة وتمر وعسل وأرز ودجاج وموية وجبن وزيت زيتون وشاي. يفيدك شي منها؟",
+        "We don't carry that — we're a grocery store. Milk, eggs, bread, coffee, dates, honey, rice, chicken, water, cheese, olive oil and tea are available.");
+      return finish(session,agents,replies,{intent:"unknown-product",refused:true});
+    }
+    /* district only */
+    if(!hasItems&&parsed.district){
+      agents.push("branch-router");
+      var rd=route(session.cart,session.district);
+      if(session.cart.length){var rn3=routeNote(session,lang);
+        say("تمام، سجلتك في "+session.district+". "+(rn3.note||""),"Noted, "+session.district+".");
+        return finish(session,agents,replies,{intent:"district",route:rd,negotiation:rn3.negotiation});}
+      say("حياك، "+session.district+" ضمن تغطيتنا. وش تبغى تطلب؟","Welcome — "+session.district+" is covered. What would you like?");
+      return finish(session,agents,replies,{intent:"district"});
+    }
+    /* add items (default order intent) */
+    if(hasItems){
+      agents.push("catalog","cart","branch-router");
+      parsed.items.forEach(function(p){
+        var line=cartLine(session,p.id);
         if(line)line.qty+=p.qty;else session.cart.push({id:p.id,qty:p.qty});
       });
-      var tot2=cartTotals(session.cart);
-      say("أضفت: "+parsed.items.map(function(p){return p.qty+"× "+itemById(p.id).ar;}).join("، ")+". مجموع السلة "+money(tot2.subtotal)+" ر.س.",
-          "Added: "+parsed.items.map(function(p){return p.qty+"× "+itemById(p.id).en;}).join(", ")+". Cart total "+money(tot2.subtotal)+" SAR.");
+      var rn4=routeNote(session,lang);
+      var added=parsed.items.map(function(p){return p.qty+"× "+itemById(p.id).ar;}).join(" و");
+      say(pick(["تمام، أضفت ","أبشر، حطيت لك ","زين، أضفت "],session.turns)+added+". مجموعك الحين "+money(cartTotals(session.cart).subtotal)+" ريال."+(rn4.note?" "+rn4.note:""),
+        "Added "+parsed.items.map(function(p){return p.qty+"× "+itemById(p.id).en;}).join(", ")+". Subtotal "+money(cartTotals(session.cart).subtotal)+" SAR."+(rn4.note?" "+rn4.note:""));
+      return finish(session,agents,replies,{intent:"add",route:rn4.r,parsed:parsed,negotiation:rn4.negotiation});
     }
-    var r2=route(session.cart,session.district), negotiation=null;
-    if(r2&&session.cart.length){
-      agents.push("branch-router");
-      if(r2.blocked){
-        var miss=r2.best.coverage.missing.map(function(m){return itemById(m.id).ar;}).join("، ");
-        var neg2=negotiateCrossStore(session.cart,session.district,session.partner);
-        negotiation=neg2;
-        if(neg2.offer){session.pendingConsent=neg2.offer;
-          say("تنبيه مخزون: ما فيه فرع عندنا يغطي سلتك كاملة (الناقص: "+miss+"). فاوض وكيل التوجيه شبكة "+neg2.offer.partnerNameAr+" ولقى تغطية كاملة: إجمالي "+money(neg2.offer.total)+" ر.س، توصيل "+neg2.offer.etaMin+" دقيقة. التنفيذ على متجر آخر يحتاج موافقتك الصريحة أولًا.",
-              "Stock alert: no branch of ours covers your full cart (missing: "+miss+"). The router negotiated with "+neg2.offer.partnerNameEn+" and found full coverage: total "+money(neg2.offer.total)+" SAR, ETA "+neg2.offer.etaMin+" min. Placing it on another store needs your explicit consent first.");
-        }else{
-          say("تنبيه مخزون: ما فيه فرع عندنا ولا عند الشريك يغطي سلتك كاملة (الناقص: "+miss+"). ما بقسّم طلبك بصمت — عدّل السلة.",
-              "Stock alert: neither our branches nor the partner cover your full cart (missing: "+miss+"). I won't silently split your order — adjust the cart.");
-        }
-      }else if(r2.rerouted){
-        var why=r2.nearest.coverage.missing.map(function(m){return itemById(m.id).ar+(m.have===0?" (نافد)":" (بقي "+m.have+")");}).join("، ");
-        say("وجّهت طلبك إلى "+r2.best.branch.ar+" ("+r2.best.distanceKm+" كم) بدل "+r2.nearest.branch.ar+" الأقرب، لأن عنده نقص: "+why+". التوصيل "+r2.best.etaMin+" دقيقة، الرسوم "+r2.best.fee+" ر.س.",
-            "Routed to "+r2.best.branch.en+" ("+r2.best.distanceKm+" km) instead of nearer "+r2.nearest.branch.en+", which lacks: "+why+". ETA "+r2.best.etaMin+" min, fee "+r2.best.fee+" SAR.");
-      }else if(session.district){
-        say("طلبك من "+r2.best.branch.ar+" ("+r2.best.distanceKm+" كم) — يغطي سلتك كاملة. التوصيل "+r2.best.etaMin+" دقيقة، الرسوم "+r2.best.fee+" ر.س. قل «أكد» للإتمام.",
-            "Your order ships from "+r2.best.branch.en+" ("+r2.best.distanceKm+" km) — full cart in stock. ETA "+r2.best.etaMin+" min, fee "+r2.best.fee+" SAR. Say \"confirm\" to finish.");
-      }else{
-        say("في أي حي أنت؟ عشان أوجّهك لأقرب فرع يغطي سلتك.","Which district are you in? So I route you to the nearest branch covering your cart.");
-      }
-    }
-    if(!replies.length){
-      say("أهلًا! أنا شبكة وكلاء المتجر. قل طلبك وحيّك، مثل: «٢ حليب وبيض، حي الثقبة».",
-          "Hi! I'm the store's agent network. Tell me your order and district, e.g. \"two coffee and dates, Jubail\".");
-    }
-    return finish(session,agents,replies,{route:r2,parsed:parsed,negotiation:negotiation});
+    /* fallback — honest, helpful, never repeats stock alert */
+    say(pick(["ما فهمت عليك تمام، بس أقدر أساعدك تطلب أو أجاوب عن الأسعار والتوصيل. جرّب تقول: «ابغى حليب وخبز، الثقبة».",
+              "عذرًا، ما وصلتني الفكرة. تبغى تطلب منتجات، تعرف سعر شي، أو تسأل عن التوصيل؟"],session.turns),
+        "I didn't quite get that. I can take an order or answer price/delivery questions.");
+    return finish(session,agents,replies,{intent:"fallback"});
   }
 
   function finish(session,agents,replies,extra){
@@ -411,7 +593,7 @@
     coverage:coverage,createSession:createSession,handle:handle,cartTotals:cartTotals,
     itemById:itemById,branchById:branchById,money:money,detectLang:detectLang,
     PARTNER:PARTNER,negotiateCrossStore:negotiateCrossStore,executeCrossStore:executeCrossStore,
-    importPartnerNetwork:importPartnerNetwork,simulate:simulate,SIM_ASSUMPTIONS:SIM_ASSUMPTIONS,VERSION:"2.0.0"};
+    importPartnerNetwork:importPartnerNetwork,simulate:simulate,SIM_ASSUMPTIONS:SIM_ASSUMPTIONS,VERSION:"3.0.0"};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   root.OpenStoreAgent=api;
 })(typeof window!=="undefined"?window:globalThis);
