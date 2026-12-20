@@ -1,0 +1,75 @@
+{
+  "name": "open-store-agent",
+  "version": "0.2.0",
+  "description": "Open agentic website for a multi-branch store. Five cooperating agents run entirely in the browser: reception, catalog, cart, nearest-branch routing and delivery. Orders in Arabic or English; the catalog agent answers only from the real catalog and never invents items or prices; the branch-router picks the nearest branch that stocks the full cart and explains any reroute.",
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "runtime": {
+    "type": "in-browser",
+    "entry": "agent-runtime.js",
+    "ui": "index.html",
+    "server_required": false,
+    "api_keys_required": false
+  },
+  "agents": [
+    {
+      "id": "reception",
+      "role": "Greets the customer in Arabic or English, detects language and routes each message to the right agents",
+      "capabilities": [
+        "greeting",
+        "language-detection",
+        "message-routing"
+      ]
+    },
+    {
+      "id": "catalog",
+      "role": "Matches requested items against the real catalog only; refuses unknown items instead of inventing items or prices",
+      "capabilities": [
+        "catalog-qa",
+        "item-matching",
+        "quantity-parsing-ar-en"
+      ]
+    },
+    {
+      "id": "cart",
+      "role": "Builds the cart, merges repeated items and confirms line totals",
+      "capabilities": [
+        "cart-building",
+        "totals"
+      ]
+    },
+    {
+      "id": "branch-router",
+      "role": "Routes the order to the nearest branch that stocks the full cart; explains reroutes and flags items no single branch covers",
+      "capabilities": [
+        "nearest-branch-routing",
+        "stock-check",
+        "reroute-explanation"
+      ]
+    },
+    {
+      "id": "delivery",
+      "role": "Quotes delivery fee and ETA, confirms the order with an order number, and hands off to a human with the cart summary on request",
+      "capabilities": [
+        "delivery-quote",
+        "order-confirmation",
+        "human-handoff"
+      ]
+    }
+  ],
+  "capabilities": [
+    "order-taking",
+    "catalog-qa",
+    "nearest-branch-routing",
+    "human-handoff",
+    "arabic-english"
+  ],
+  "example_prompts": [
+    "٢ حليب وبيض وخبز، حي الثقبة",
+    "two coffee and dates, Jubail",
+    "عسل وحليب، حي الثقبة",
+    "أبغى موظف"
+  ]
+}

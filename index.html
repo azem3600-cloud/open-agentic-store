@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>وكيل متجر مفتوح — Open Store Agent</title>
+<meta name="description" content="Agentic website for a multi-branch store: five cooperating agents take orders in Arabic and English and route them to the nearest branch that stocks the full cart.">
+<style>
+  :root{--ink:#123B3B;--blue:#159FC6;--green:#73AE46;--navy:#144F74;--orange:#F5A126;--cloud:#F4F9FB}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:var(--cloud);color:var(--ink)}
+  header{background:linear-gradient(135deg,var(--navy),var(--blue));color:#fff;padding:28px 20px}
+  header h1{margin:0 0 6px;font-size:26px} header p{margin:0;opacity:.92;max-width:720px;line-height:1.7}
+  main{max-width:820px;margin:0 auto;padding:18px}
+  .agents{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+  .chip{background:#fff;border:1px solid #d7e6ec;border-radius:999px;padding:6px 12px;font-size:13px}
+  .chip b{color:var(--navy)} .chip.active{background:var(--orange);border-color:var(--orange);color:#fff}
+  .chip.active b{color:#fff}
+  #log{background:#fff;border:1px solid #d7e6ec;border-radius:14px;padding:16px;min-height:300px;display:flex;flex-direction:column;gap:10px}
+  .msg{max-width:85%;padding:10px 14px;border-radius:14px;line-height:1.8;white-space:pre-wrap;font-size:15px}
+  .me{align-self:flex-start;background:var(--blue);color:#fff;border-bottom-right-radius:4px}
+  .bot{align-self:flex-end;background:#eef6f9;border-bottom-left-radius:4px}
+  .trace{align-self:flex-end;font-size:12px;color:#6b8a94}
+  form{display:flex;gap:8px;margin-top:12px}
+  input{flex:1;padding:13px 14px;border:1px solid #c4dbe4;border-radius:12px;font-size:16px}
+  button{background:var(--green);color:#fff;border:0;border-radius:12px;padding:0 22px;font-size:16px;cursor:pointer}
+  .examples{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .examples button{background:#fff;color:var(--navy);border:1px dashed var(--blue);padding:7px 12px;font-size:13px;border-radius:999px}
+  footer{max-width:820px;margin:0 auto;padding:0 18px 28px;color:#5b7a85;font-size:13px;line-height:1.8}
+  code{direction:ltr;unicode-bidi:embed}
+</style>
+</head>
+<body>
+<header>
+  <h1>وكيل متجر مفتوح <span dir="ltr">Open Store Agent</span></h1>
+  <p>موقع وكيلي لمتجر متعدد الفروع: خمسة وكلاء يتعاونون داخل متصفحك — استقبال، كتالوج، سلة، توجيه لأقرب فرع يغطي السلة كاملة، وتوصيل — بالعربية والإنجليزية، دون اختراع أصناف أو أسعار.</p>
+</header>
+<main>
+  <div class="agents" id="agents"></div>
+  <div id="log" aria-live="polite"></div>
+  <form id="f">
+    <input id="msg" placeholder="اطلب بالعربية أو الإنجليزية… مثال: ٢ حليب وبيض، حي الثقبة" autocomplete="off">
+    <button type="submit">إرسال</button>
+  </form>
+  <div class="examples">
+    <button data-q="مرحبا">مرحبا — اعرض الكتالوج</button>
+    <button data-q="٢ حليب وبيض وخبز، حي الثقبة">طلب عربي كامل</button>
+    <button data-q="two coffee and dates, Jubail">English order</button>
+    <button data-q="عسل وحليب، حي الثقبة">إعادة توجيه لفرع آخر</button>
+    <button data-q="أبغى موظف">تحويل لموظف بشري</button>
+  </div>
+</main>
+<footer>
+  شبكة الوكلاء معلنة في <code>agent-network.json</code> والتشغيل كاملًا في المتصفح عبر <code>agent-runtime.js</code> — بلا خادم وبلا مفاتيح.
+  الكتالوج والفروع بيانات تجريبية لعرض الفكرة.
+</footer>
+<script src="agent-runtime.js"></script>
+<script>
+  var session = OpenStoreAgent.createSession();
+  var log = document.getElementById('log');
+  var names = {reception:'الاستقبال',catalog:'الكتالوج',cart:'السلة','branch-router':'توجيه الفروع',delivery:'التوصيل'};
+  fetch('agent-network.json').then(function(r){return r.json()}).then(function(net){
+    document.getElementById('agents').innerHTML = net.agents.map(function(a){
+      return '<span class="chip" id="chip-'+a.id+'"><b>'+(names[a.id]||a.id)+'</b> · '+a.id+'</span>';
+    }).join('');
+  }).catch(function(){});
+  function add(text, cls){
+    var d=document.createElement('div'); d.className='msg '+cls; d.textContent=text;
+    log.appendChild(d); log.scrollTop=log.scrollHeight; return d;
+  }
+  function send(text){
+    if(!text.trim()) return;
+    add(text,'me');
+    var r = OpenStoreAgent.handle(session, text);
+    document.querySelectorAll('.chip').forEach(function(c){c.classList.remove('active')});
+    r.trace.forEach(function(id){ var c=document.getElementById('chip-'+id); if(c) c.classList.add('active'); });
+    add(r.reply,'bot');
+    var t=document.createElement('div'); t.className='trace';
+    t.textContent='الوكلاء المشاركون: '+r.trace.map(function(id){return names[id]||id}).join(' ← ');
+    log.appendChild(t); log.scrollTop=log.scrollHeight;
+  }
+  document.getElementById('f').onsubmit=function(e){
+    e.preventDefault();
+    var input=document.getElementById('msg'); send(input.value); input.value=''; input.focus();
+  };
+  document.querySelectorAll('.examples button').forEach(function(b){
+    b.onclick=function(){ send(b.dataset.q); };
+  });
+  send('مرحبا');
+</script>
+</body>
+</html>
